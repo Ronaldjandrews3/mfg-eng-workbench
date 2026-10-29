@@ -1,12 +1,14 @@
-import { useState } from 'react'
+import { Suspense, lazy, useState } from 'react'
 import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Button } from './components/ui'
 import DashboardPage from './modules/dashboard'
-import CalculatorsPage from './modules/calculators'
-import SpcPage from './modules/spc'
-import DowntimePage from './modules/downtime'
-import QualityPage from './modules/quality'
-import ChangesPage from './modules/changes'
+
+// Module pages load on demand so the first paint only ships the dashboard.
+const CalculatorsPage = lazy(() => import('./modules/calculators'))
+const SpcPage = lazy(() => import('./modules/spc'))
+const DowntimePage = lazy(() => import('./modules/downtime'))
+const QualityPage = lazy(() => import('./modules/quality'))
+const ChangesPage = lazy(() => import('./modules/changes'))
 
 const NAV = [
   { path: '/', label: 'Dashboard', element: <DashboardPage /> },
@@ -44,12 +46,14 @@ export default function App() {
         </nav>
       </aside>
       <main className="main" key={location.pathname}>
-        <Routes>
-          {NAV.map((n) => (
-            <Route key={n.path} path={n.path} element={n.element} />
-          ))}
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+        <Suspense fallback={<p className="muted">Loading…</p>}>
+          <Routes>
+            {NAV.map((n) => (
+              <Route key={n.path} path={n.path} element={n.element} />
+            ))}
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Suspense>
       </main>
     </div>
   )

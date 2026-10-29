@@ -1,0 +1,10 @@
+.calc-formula { font-size: 0.8rem; margin: 8px 0 0; }
+.calc-rows { display: flex; flex-direction: column; gap: 10px; }
+.calc-row { display: grid; gap: 8px; align-items: end; }
+.calc-row.stack-row { grid-template-columns: minmax(140px, 2fr) repeat(3, minmax(80px, 1fr)) minmax(120px, 1.2fr) auto; }
+.calc-row.task-row { grid-template-columns: minmax(160px, 3fr) minmax(90px, 1fr) auto; }
+.calc-row-divider { border-top: 1px solid var(--border); padding-top: 10px; }
+@media (max-width: 720px) {
+  .calc-row.stack-row, .calc-row.task-row { grid-template-columns: 1fr 1fr; }
+  .calc-row.stack-row > :first-child, .calc-row.task-row > :first-child { grid-column: 1 / -1; }
+}

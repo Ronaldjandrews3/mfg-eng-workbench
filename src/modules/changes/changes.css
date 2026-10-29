@@ -1,0 +1,38 @@
+/* Changes & Handover module — all selectors are prefixed with .changes- to stay out of other modules. */
+.changes-link { font: inherit; font-weight: 600; color: var(--accent); background: none; border: none; padding: 0; cursor: pointer; text-decoration: underline; }
+.changes-fieldset { border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; margin: 0; min-width: 0; }
+.changes-fieldset legend { font-size: 0.82rem; font-weight: 600; color: var(--muted); padding: 0 4px; }
+.changes-fieldset input[type='checkbox'], .changes-fieldset input[type='radio'] { width: auto; }
+.changes-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px 12px; }
+.changes-checks label { display: flex; gap: 6px; align-items: center; }
+.changes-dl { display: grid; grid-template-columns: minmax(120px, 180px) 1fr; gap: 6px 16px; margin: 0; }
+.changes-dl dt { font-weight: 600; color: var(--muted); font-size: 0.85rem; }
+.changes-dl dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.changes-pre { white-space: pre-wrap; }
+.changes-list { margin: 0; padding-left: 20px; }
+.changes-section { margin: 16px 0 8px; }
+.changes-label { font-size: 0.82rem; font-weight: 600; color: var(--muted); }
+.changes-attain { display: block; font-size: 1.3rem; font-weight: 700; font-variant-numeric: tabular-nums; padding: 3px 0; }
+.changes-attain.tone-good { color: var(--good); }
+.changes-attain.tone-warn { color: var(--warn); }
+.changes-attain.tone-bad { color: var(--bad); }
+.changes-equip-row { display: grid; grid-template-columns: 1.2fr 1fr 2fr auto; gap: 8px; align-items: end; }
+tr.changes-overdue td { background: var(--bad-bg); }
+tr.changes-done td { color: var(--muted); }
+tr.changes-done td:first-child { text-decoration: line-through; }
+
+@media (max-width: 640px) {
+  .changes-dl { grid-template-columns: 1fr; gap: 2px; }
+  .changes-dl dd { margin-bottom: 8px; }
+  .changes-equip-row { grid-template-columns: 1fr 1fr; }
+}
+
+/* Print: only applies while a handover report is on screen, so other pages print normally. */
+@media print {
+  body:has(.changes-print-root) * { visibility: hidden; }
+  body:has(.changes-print-root) .changes-print-root,
+  body:has(.changes-print-root) .changes-print-root * { visibility: visible; }
+  body:has(.changes-print-root) .changes-print-root { position: absolute; left: 0; top: 0; width: 100%; border: none; box-shadow: none; padding: 0; color: #000; background: #fff; }
+  .changes-print-root .badge, .changes-print-root .callout { border: 1px solid #999; }
+  .changes-no-print { display: none; }
+}
