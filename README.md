@@ -38,6 +38,12 @@ Then open the URL Vite prints (usually http://localhost:5173).
 | `npm run lint` | ESLint. |
 | `npm run typecheck` | TypeScript project build check. |
 
+## Testing
+
+- **Unit and component tests** (Vitest + React Testing Library, 370+ tests): every formula and workflow rule has hand-checked expectations, including edge cases such as zero times, one-sided specs, asymmetric tolerances, overlapping downtime, timezone-safe due dates, and corrupt saved data. The AIAG-VDA Action Priority table is checked across all 1,000 S/O/D combinations.
+- **End-to-end tests** (Playwright, 42 scenarios × desktop and mobile): real user journeys through every module, CSV export, persistence across reloads, recovery from corrupt `localStorage`, and a check that no page scrolls sideways.
+- **CI** (`.github/workflows/ci.yml`) runs lint, type-check, unit and end-to-end tests on every push and pull request.
+
 ## Project layout
 
 ```
@@ -61,7 +67,7 @@ All data lives in `localStorage` under keys prefixed with `mew:`. Clearing site 
 
 ## Deployment
 
-The build is a fully static site with relative asset paths and hash-based routing, so `dist/` can be served from any static host or sub-path. The included GitHub Actions workflow (`.github/workflows/pages.yml`) publishes it to GitHub Pages on every push to `main` once Pages is enabled for the repository (Settings → Pages → Source: GitHub Actions).
+The build is a fully static site with relative asset paths and hash-based routing, so `dist/` can be served from any static host or sub-path. The included GitHub Actions workflow (`.github/workflows/pages.yml`) publishes it to GitHub Pages. Enable Pages for the repository first (Settings → Pages → Source: GitHub Actions; private repositories need a paid GitHub plan for Pages), then run the workflow from the Actions tab. To deploy on every push, add a `push: branches: [main]` trigger to the workflow.
 
 ## Disclaimer
 

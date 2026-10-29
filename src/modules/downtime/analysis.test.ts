@@ -21,6 +21,7 @@ import {
   sanitizeOee,
   sortByStart,
   toLocalInput,
+  unionMinutes,
   validateDraft,
   type Category,
   type DowntimeEvent,
@@ -137,6 +138,17 @@ describe('reliability (MTBF / MTTR / availability)', () => {
 
   it('returns nulls (shown as —) when there are no failures', () => {
     expect(reliabilityMetrics(0, 0, 1920)).toEqual({ mttr: null, mtbf: null, availability: null })
+  })
+
+  it('regression: MTBF / availability are null (not 0) without a usable scheduled time', () => {
+    for (const scheduled of [0, -60, NaN, Infinity]) {
+      expect(reliabilityMetrics(2, 120, scheduled)).toEqual({ mttr: 60, mtbf: null, availability: null })
+    }
+    const r = rangeFromDays('2026-01-10', '2026-01-11')!
+    const events = [ev(L(2026, 0, 10, 8), 30), ev(L(2026, 0, 11, 8), 90)]
+    for (const hours of [0, NaN, null as unknown as number, '' as unknown as number]) {
+      expect(reliability(events, r, hours)[0]).toMatchObject({ failures: 2, mttr: 60, mtbf: null, availability: null })
+    }
   })
 
   it('per machine: planned events add downtime but are not failures', () => {
@@ -328,11 +340,30 @@ describe('computeOee', () => {
     expect(computeOee({ plannedMin: 480, runMin: 500, idealCycleSec: 30, totalCount: 1, goodCount: 1 }).errors).toHaveLength(1)
   })
 
-  it('warns when performance exceeds 100%', () => {
+  it('warns when performance exceeds 100% and clamps it (Calculators convention)', () => {
     const r = computeOee({ plannedMin: 480, runMin: 400, idealCycleSec: 60, totalCount: 500, goodCount: 500 })
-    expect(r.performance).toBe(1.25)
+    expect(r.performanceRaw).toBe(1.25)
+    expect(r.performance).toBe(1)
+    expect(r.performanceDataError).toBe(true)
     expect(r.warnings).toHaveLength(1)
+    expect(r.warnings[0]).toMatch(/Data error: performance is 125\.0%/)
     expect(r.errors).toEqual([])
+  })
+
+  it('regression: OEE never exceeds 100% (planned 480, run 480, CT 60 s, 600/600)', () => {
+    const r = computeOee({ plannedMin: 480, runMin: 480, idealCycleSec: 60, totalCount: 600, goodCount: 600 })
+    expect(r.performanceRaw).toBe(1.25)
+    expect(r.oee).toBe(1)
+    expect(r.performanceDataError).toBe(true)
+    const ok = computeOee({ plannedMin: 480, runMin: 480, idealCycleSec: 48, totalCount: 600, goodCount: 600 })
+    expect(ok.performanceDataError).toBe(false)
+    expect(ok.oee).toBe(1)
+  })
+
+  it('rejects good > total', () => {
+    const r = computeOee({ plannedMin: 480, runMin: 480, idealCycleSec: 60, totalCount: 600, goodCount: 601 })
+    expect(r.errors).toContain('Good count cannot exceed total count')
+    expect(r.oee).toBeNull()
   })
 })
 
@@ -347,6 +378,18 @@ describe('deriveRunTime', () => {
     ]
     expect(deriveRunTime(events, 'L1', '2026-01-10', '1st', 480)).toEqual({ runMin: 430, downtimeMin: 50 })
     expect(deriveRunTime(events, 'L1', '2026-01-10', '2nd', 480)).toEqual({ runMin: 450, downtimeMin: 30 })
+  })
+
+  it('regression: overlapping stops on the same line are merged, not double-counted', () => {
+    const conc = [ev(L(2026, 0, 10, 6), 120, { machine: 'M1' }), ev(L(2026, 0, 10, 6), 120, { machine: 'M2' })]
+    expect(deriveRunTime(conc, 'L1', '2026-01-10', '1st', 480)).toEqual({ runMin: 360, downtimeMin: 120 })
+    // Partial overlap 07:00–09:00 + 08:00–10:00 → 07:00–10:00; a stop from 05:00 is clipped to the 06:00 shift start.
+    const partial = [ev(L(2026, 0, 10, 7), 120, { machine: 'M1' }), ev(L(2026, 0, 10, 8), 120, { machine: 'M2' }), ev(L(2026, 0, 10, 5), 90, { machine: 'M3' })]
+    expect(deriveRunTime(partial, 'L1', '2026-01-10', '1st', 480)).toEqual({ runMin: 270, downtimeMin: 210 })
+    const win = { start: L(2026, 0, 10, 6), end: L(2026, 0, 10, 14) }
+    expect(unionMinutes([], win)).toBe(0)
+    // Nested and touching intervals
+    expect(unionMinutes([ev(L(2026, 0, 10, 8), 60), ev(L(2026, 0, 10, 8, 15), 15), ev(L(2026, 0, 10, 9), 30)], win)).toBe(90)
   })
 
   it('3rd shift crosses midnight; returns null for bad input', () => {

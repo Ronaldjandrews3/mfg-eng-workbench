@@ -523,7 +523,7 @@ export const CATEGORIES = [
   { id: 'method', label: 'Method' },
   { id: 'material', label: 'Material' },
   { id: 'measurement', label: 'Measurement' },
-  { id: 'environment', label: 'Mother Nature / Environment' },
+  { id: 'environment', label: 'Environment (Mother Nature)' },
 ] as const
 export type CategoryId = (typeof CATEGORIES)[number]['id']
 const CATEGORY_IDS = CATEGORIES.map((c) => c.id) as readonly CategoryId[]
@@ -603,7 +603,8 @@ export interface BoneLayout {
   label: string
   x1: number; y1: number; x2: number; y2: number
   labelX: number; labelY: number
-  causes: { id: string; text: string; full: string; likely: boolean; x: number; y: number }[]
+  /** `lines` is the cause wrapped to at most two lines for drawing; `full` is the untruncated text (tooltip). */
+  causes: { id: string; text: string; lines: string[]; full: string; likely: boolean; x: number; y: number }[]
   more: number
 }
 export interface FishboneLayout {
@@ -615,6 +616,8 @@ export interface FishboneLayout {
 }
 
 export const MAX_CAUSES_DRAWN = 5
+/** Characters per drawn cause line (two lines max) — sized for the 12px SVG cause text. */
+export const CAUSE_WRAP = 22
 
 /**
  * Geometry for the inline SVG: a horizontal spine into the effect "head" on the right,
@@ -639,12 +642,12 @@ export function fishboneLayout(fb: Fishbone): FishboneLayout {
     const causes = drawn.map((c, k) => {
       const t = (k + 1) / (drawn.length + 1)
       return {
-        id: c.id, full: c.text, likely: c.likely, text: truncate(c.text, 24),
+        id: c.id, full: c.text, likely: c.likely, text: truncate(c.text, 24), lines: wrapText(c.text, CAUSE_WRAP, 2),
         x: x1 + (jx - x1) * t, y: y1 + (spineY - y1) * t,
       }
     })
     return {
-      category: cat.id, label: cat.id === 'environment' ? 'Environment' : cat.label,
+      category: cat.id, label: cat.label,
       x1, y1, x2: jx, y2: spineY, labelX: x1, labelY: top ? y1 - 12 : y1 + 22,
       causes, more: list.length - drawn.length,
     }

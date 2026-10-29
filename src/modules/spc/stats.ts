@@ -76,9 +76,26 @@ export function sampleStdDev(values: readonly number[]): number | null {
   return Math.sqrt(ss / (values.length - 1))
 }
 
+/**
+ * Min and max by a plain loop. Never use Math.min(...values) / Math.max(...values) here: spreading a large
+ * paste (> ~100k values) into call arguments throws "RangeError: Maximum call stack size exceeded".
+ * Null for an empty array.
+ */
+export function minMax(values: readonly number[]): { min: number; max: number } | null {
+  if (values.length === 0) return null
+  let min = values[0]
+  let max = values[0]
+  for (let i = 1; i < values.length; i++) {
+    const v = values[i]
+    if (v < min) min = v
+    if (v > max) max = v
+  }
+  return { min, max }
+}
+
 export function range(values: readonly number[]): number {
-  if (values.length === 0) return 0
-  return Math.max(...values) - Math.min(...values)
+  const mm = minMax(values)
+  return mm ? mm.max - mm.min : 0
 }
 
 // ---------------------------------------------------------------------------
@@ -91,22 +108,60 @@ export interface ParsedValues {
   values: number[]
   /** Tokens that were not plain decimal numbers (e.g. "abc", "1,2.3x", "NaN"). */
   invalid: string[]
+  /**
+   * Ambiguous-comma warnings for the user (thousands separators such as "1,234.5", or decimal commas such
+   * as "10,25"). Commas are always read as separators — the parser never guesses — so these explain how the
+   * text was split and how to fix it.
+   */
+  warnings: string[]
 }
+
+/** "1,234", "25,012", "-1,234,567.89": digits grouped in threes after a comma, as in a thousands separator. */
+const THOUSANDS = /^[+-]?\d{1,3}(,\d{3})+(\.\d+)?$/
+/** "10,25", "0,5": a single comma between digits with no point anywhere — the European decimal comma. */
+const DECIMAL_COMMA = /^[+-]?\d+,\d+$/
+
+const quoteList = (xs: string[], max = 5) => xs.slice(0, max).map((x) => `"${x}"`).join(', ') + (xs.length > max ? ', …' : '')
 
 /**
  * Parse pasted measurement text. Tokens may be separated by newlines, commas, semicolons, tabs or spaces.
  * Blank tokens are ignored. Only plain decimal / scientific notation is accepted, so "0x10", "Infinity"
  * and "NaN" are reported as invalid rather than silently becoming odd numbers.
+ *
+ * Commas are separators ("1.2,1.3,1.4" → three values). Text that looks like it uses commas as thousands
+ * separators or as decimal marks is still split on the comma, but a warning is returned so the UI can say so.
  */
 export function parseValues(text: string): ParsedValues {
   const values: number[] = []
   const invalid: string[] = []
+  const warnings: string[] = []
   for (const token of text.split(/[\s,;]+/)) {
     if (token === '') continue
     if (NUMERIC.test(token)) values.push(Number(token))
     else invalid.push(token)
   }
-  return { values, invalid }
+
+  // Ambiguity checks run on the chunks between whitespace/semicolons, i.e. before splitting on commas.
+  const chunks = text.split(/[\s;]+/).filter((c) => c.includes(','))
+  const thousands = chunks.filter((c) => THOUSANDS.test(c))
+  if (thousands.length > 0) {
+    warnings.push(
+      `${quoteList(thousands)} look${thousands.length === 1 ? 's' : ''} like ${thousands.length === 1 ? 'a number' : 'numbers'} with thousands separators, ` +
+        `but commas separate values, so ${thousands.length === 1 ? 'it was' : 'they were'} split (e.g. "${thousands[0]}" → ${thousands[0].split(',').join(' and ')}). ` +
+        'Remove the thousands separators, or use spaces or new lines between values.',
+    )
+  }
+  if (!text.includes('.')) {
+    const decimalComma = chunks.filter((c) => DECIMAL_COMMA.test(c) && !THOUSANDS.test(c))
+    if (decimalComma.length >= 2) {
+      const [a, b] = decimalComma[0].split(',')
+      warnings.push(
+        `${quoteList(decimalComma)} look like decimal commas, but commas separate values, so each was split in two (e.g. "${decimalComma[0]}" → ${a} and ${b}). ` +
+          `Use a point as the decimal mark (${a}.${b}).`,
+      )
+    }
+  }
+  return { values, invalid, warnings }
 }
 
 export interface Subgrouped {
@@ -493,8 +548,7 @@ export interface Histogram {
 /** Bins span the data (Sturges' rule, bounded 5..30); the domain is widened to include the spec limits. */
 export function histogram(values: readonly number[], spec: Spec, binCount?: number): Histogram | null {
   if (values.length === 0) return null
-  const dataMin = Math.min(...values)
-  const dataMax = Math.max(...values)
+  const { min: dataMin, max: dataMax } = minMax(values) as { min: number; max: number }
   let k = Math.max(1, Math.floor(binCount ?? Math.min(30, Math.max(5, Math.ceil(Math.log2(values.length) + 1)))))
   let width = (dataMax - dataMin) / k
   let start = dataMin

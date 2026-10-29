@@ -142,6 +142,13 @@ describe('DowntimePage', () => {
     expect(screen.queryByRole('button', { name: 'Clear demo data' })).not.toBeInTheDocument()
   })
 
+  it('hides the Actions header with the shared sr-only class (no inline absolute positioning)', () => {
+    render(<DowntimePage />)
+    const label = within(screen.getByRole('table', { name: 'Downtime events' })).getByText('Actions')
+    expect(label).toHaveClass('sr-only')
+    expect(label.getAttribute('style')).toBeNull()
+  })
+
   it('survives corrupt storage', () => {
     localStorage.setItem('mew:downtime.events', '{oops')
     localStorage.setItem('mew:downtime.oee', '"nope"')
@@ -167,6 +174,24 @@ describe('DowntimePage', () => {
     const hist = within(screen.getByRole('table', { name: 'OEE history' }))
     expect(hist.getAllByRole('row')).toHaveLength(2)
     expect(hist.getByText('75.2%')).toBeInTheDocument()
+  })
+
+  it('flags performance above 100% as a data error and clamps OEE', async () => {
+    const { user } = await renderClean()
+    await user.click(screen.getByRole('tab', { name: 'Shift OEE' }))
+    await user.type(screen.getByLabelText('OEE line'), 'Line 1')
+    await user.type(screen.getByLabelText('Run time'), '480')
+    await user.type(screen.getByLabelText('Ideal cycle time'), '60')
+    await user.type(screen.getByLabelText('Total count'), '600')
+    await user.type(screen.getByLabelText('Good count'), '600')
+    expect(screen.getByRole('alert')).toHaveTextContent(/Data error: performance is 125\.0%/)
+    expect(screen.getByRole('group', { name: 'Performance' })).toHaveTextContent('100.0%')
+    expect(screen.getByRole('group', { name: 'Performance' })).toHaveClass('tone-warn')
+    expect(screen.getByRole('group', { name: 'OEE' })).toHaveTextContent('100.0%')
+    expect(screen.getByRole('group', { name: 'OEE' })).not.toHaveClass('tone-good')
+    await user.click(screen.getByRole('button', { name: 'Save shift' }))
+    const hist = within(screen.getByRole('table', { name: 'OEE history' }))
+    expect(hist.getByLabelText(/data error/i)).toBeInTheDocument()
   })
 
   it('derives OEE run time from logged unplanned downtime', async () => {

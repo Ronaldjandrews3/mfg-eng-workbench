@@ -8,6 +8,7 @@ import {
   todayIso, validateDraft, type ActionPriority, type ActionStatus, type DraftErrors, type PfmeaDraft, type PfmeaRow,
   type SortDir, type SortKey,
 } from './logic'
+import { useOverflowX } from './useOverflowX'
 import { useSanitizedList } from './useStore'
 
 function ApBadge({ ap }: { ap: ActionPriority }) {
@@ -36,6 +37,7 @@ export default function PfmeaTab() {
   const preview = previewDraft(draft)
   const errors: DraftErrors = submitted ? validation.errors : {}
   const today = todayIso()
+  const [tableRef, tableOverflows] = useOverflowX<HTMLDivElement>()
 
   const startNew = () => {
     setDraft(emptyDraft())
@@ -214,25 +216,47 @@ export default function PfmeaTab() {
         {visible.length === 0 ? (
           <EmptyState>{rows.length ? 'No rows match the filters.' : 'No failure modes yet. Add one to start the worksheet.'}</EmptyState>
         ) : (
-          <div className="table-wrap">
+          <>
+          {tableOverflows && (
+            <p className="muted q-small q-scroll-hint" aria-hidden="true">
+              Scroll the table sideways for all columns →
+            </p>
+          )}
+          <div ref={tableRef} className="table-wrap q-pfmea-wrap" tabIndex={tableOverflows ? 0 : undefined} role="group" aria-label="PFMEA worksheet table">
             <table className="q-pfmea" aria-label="PFMEA rows">
+              <colgroup>
+                <col className="q-w-step" />
+                <col className="q-w-mode" />
+                <col className="q-w-cause" />
+                <col className="q-w-sod" />
+                <col className="q-w-rpn" />
+                <col className="q-w-ap" />
+                <col className="q-w-action" />
+                <col className="q-w-status" />
+                <col className="q-w-sod" />
+                <col className="q-w-rpn" />
+                <col className="q-w-ap" />
+                <col className="q-w-actions" />
+              </colgroup>
               <thead>
                 <tr>
                   <th>Process step</th>
                   <th>Failure mode / effect</th>
                   <th>Cause / controls</th>
-                  <th className="num">S</th>
-                  <th className="num">O</th>
-                  <th className="num">D</th>
+                  <th className="num">
+                    <abbr title="Severity / Occurrence / Detection">S/O/D</abbr>
+                  </th>
                   <th className="num">RPN</th>
                   <th>AP</th>
                   <th>Action</th>
                   <th>Status</th>
-                  <th className="num">S/O/D after</th>
+                  <th className="num">
+                    <abbr title="Severity / Occurrence / Detection after actions">S/O/D after</abbr>
+                  </th>
                   <th className="num">RPN after</th>
                   <th>AP after</th>
-                  <th>
-                    <span className="q-sr-only">Row actions</span>
+                  <th className="q-sticky-col">
+                    <span className="sr-only">Row actions</span>
                   </th>
                 </tr>
               </thead>
@@ -241,40 +265,35 @@ export default function PfmeaTab() {
                   const ap = rowAp(r)
                   const re = isReRated(r)
                   const overdue = isOverdue(r, today)
+                  const controls = [r.prevention && `P: ${r.prevention}`, r.detectionControls && `D: ${r.detectionControls}`].filter(Boolean).join('\n')
+                  const ownerDue = [r.owner, r.due].filter(Boolean).join(' · ')
+                  const after = `${r.sAfter ?? r.s}/${r.oAfter ?? r.o}/${r.dAfter ?? r.d}`
                   return (
                     <tr key={r.id} data-row-id={r.id}>
                       <td>
-                        <strong>{r.step}</strong>
-                        {r.func && <div className="muted q-small">{r.func}</div>}
+                        <strong className="q-clamp q-clamp-2" title={r.step}>{r.step}</strong>
+                        {r.func && <div className="muted q-small q-clamp q-clamp-2" title={r.func}>{r.func}</div>}
                       </td>
                       <td>
-                        {r.failureMode}
-                        {r.effect && <div className="muted q-small">→ {r.effect}</div>}
+                        <div className="q-clamp q-clamp-2" title={r.failureMode}>{r.failureMode}</div>
+                        {r.effect && <div className="muted q-small q-clamp q-clamp-2" title={`→ ${r.effect}`}>→ {r.effect}</div>}
                       </td>
                       <td className="q-small">
-                        {r.cause}
-                        {(r.prevention || r.detectionControls) && (
-                          <div className="muted">
-                            {r.prevention && <>P: {r.prevention}</>}
-                            {r.prevention && r.detectionControls && <br />}
-                            {r.detectionControls && <>D: {r.detectionControls}</>}
-                          </div>
-                        )}
+                        <div className="q-clamp q-clamp-2" title={r.cause}>{r.cause}</div>
+                        {controls && <div className="muted q-clamp q-clamp-3 q-pre" title={controls}>{controls}</div>}
                       </td>
-                      <td className="num" data-col="s">{r.s}</td>
-                      <td className="num" data-col="o">{r.o}</td>
-                      <td className="num" data-col="d">{r.d}</td>
+                      <td className="num q-sod" title={`Severity ${r.s} · Occurrence ${r.o} · Detection ${r.d}`}>
+                        <span data-col="s">{r.s}</span>/<span data-col="o">{r.o}</span>/<span data-col="d">{r.d}</span>
+                      </td>
                       <td className="num" data-col="rpn">{rowRpn(r)}</td>
                       <td data-col="ap">
                         <ApBadge ap={ap} />
                       </td>
                       <td className="q-small">
-                        {r.action || <span className="muted">—</span>}
-                        {(r.owner || r.due) && (
+                        {r.action ? <div className="q-clamp q-clamp-3" title={r.action}>{r.action}</div> : <span className="muted">—</span>}
+                        {ownerDue && (
                           <div className={overdue ? 'q-overdue' : 'muted'}>
-                            {r.owner}
-                            {r.owner && r.due && ' · '}
-                            {r.due}
+                            {ownerDue}
                             {overdue && ' (overdue)'}
                           </div>
                         )}
@@ -282,16 +301,23 @@ export default function PfmeaTab() {
                       <td>
                         <Badge tone={r.status === 'Done' ? 'good' : r.status === 'In progress' ? 'info' : 'neutral'}>{r.status}</Badge>
                       </td>
-                      <td className="num">{re ? `${r.sAfter ?? r.s}/${r.oAfter ?? r.o}/${r.dAfter ?? r.d}` : '—'}</td>
+                      <td className="num q-sod" title={re ? `After actions: Severity ${r.sAfter ?? r.s} · Occurrence ${r.oAfter ?? r.o} · Detection ${r.dAfter ?? r.d}` : 'Not re-rated'}>
+                        {re ? after : '—'}
+                      </td>
                       <td className="num" data-col="rpn-after">{re ? rowAfterRpn(r) : '—'}</td>
                       <td data-col="ap-after">{re ? <ApBadge ap={rowAfterAp(r)} /> : <span className="muted">—</span>}</td>
-                      <td>
-                        <div className="row q-nowrap">
-                          <Button variant="ghost" onClick={() => startEdit(r)} aria-label={`Edit ${r.failureMode}`}>
+                      <td className="q-sticky-col">
+                        <div className="q-row-actions">
+                          <Button variant="ghost" className="q-btn-sm" onClick={() => startEdit(r)} aria-label={`Edit ${r.failureMode}`}>
                             Edit
                           </Button>
-                          <Button variant={armedDelete === r.id ? 'danger' : 'ghost'} onClick={() => remove(r)} aria-label={`${armedDelete === r.id ? 'Confirm delete' : 'Delete'} ${r.failureMode}`}>
-                            {armedDelete === r.id ? 'Confirm delete' : 'Delete'}
+                          <Button
+                            variant={armedDelete === r.id ? 'danger' : 'ghost'}
+                            className="q-btn-sm"
+                            onClick={() => remove(r)}
+                            aria-label={`${armedDelete === r.id ? 'Confirm delete' : 'Delete'} ${r.failureMode}`}
+                          >
+                            {armedDelete === r.id ? 'Confirm' : 'Delete'}
                           </Button>
                         </div>
                       </td>
@@ -301,6 +327,7 @@ export default function PfmeaTab() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </Card>
     </div>

@@ -5,7 +5,7 @@ import OeeCalculator from './Oee'
 import StackCalculator from './Stack'
 import TaktCalculator from './Takt'
 import UnitConverter from './Units'
-import { KEYS, type TabId } from './state'
+import { KEYS, sanitizeTab, type TabId } from './state'
 import './calculators.css'
 
 const TABS: { id: TabId; label: string }[] = [
@@ -18,7 +18,7 @@ const TABS: { id: TabId; label: string }[] = [
 
 export default function CalculatorsPage() {
   const [stored, setTab] = usePersistentState<TabId>(KEYS.tab, 'takt')
-  const tab = TABS.find((t) => t.id === stored) ?? TABS[0]
+  const tab = TABS.find((t) => t.id === sanitizeTab(stored)) ?? TABS[0]
 
   return (
     <div>

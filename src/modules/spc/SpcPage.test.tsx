@@ -46,6 +46,29 @@ describe('SpcPage', () => {
     expect(screen.getByText(/Ignored 1 non-numeric token: oops/)).toBeInTheDocument()
   })
 
+  it('warns when pasted numbers look like they use thousands separators', async () => {
+    const user = userEvent.setup()
+    render(<SpcPage />)
+    const textarea = screen.getByLabelText('Measurements')
+    await user.clear(textarea)
+    await user.click(textarea)
+    await user.paste('1,234.5\n1,240.1\n1,236.0')
+    const alerts = screen.getAllByRole('alert').map((a) => a.textContent ?? '')
+    expect(alerts.some((t) => /thousands separators/.test(t) && /"1,234\.5" → 1 and 234\.5/.test(t))).toBe(true)
+  })
+
+  it('renders a very large paste without crashing', async () => {
+    const user = userEvent.setup()
+    render(<SpcPage />)
+    const textarea = screen.getByLabelText('Measurements')
+    await user.clear(textarea)
+    await user.selectOptions(screen.getByLabelText('Subgroup size (n)'), '1')
+    await user.click(textarea)
+    await user.paste(Array.from({ length: 150_000 }, (_, i) => String(10 + (i % 7) / 100)).join('\n'))
+    expect(screen.getByText(/150000 values read/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Individuals (I) chart' })).toBeInTheDocument()
+  })
+
   it('switches to an I-MR chart when n is set to 1', async () => {
     const user = userEvent.setup()
     render(<SpcPage />)

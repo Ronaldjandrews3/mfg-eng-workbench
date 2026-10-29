@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { balanceLine, convert, convertAll, oee, oeeTone, parseNum, safeCeil, sig, stackUp, taktTime, UNIT_CATEGORIES, type StackDim } from './lib'
+import {
+  DEFAULT_BALANCE,
+  DEFAULT_OEE,
+  DEFAULT_STACK,
+  DEFAULT_TAKT,
+  DEFAULT_UNITS,
+  sanitizeBalance,
+  sanitizeStack,
+  sanitizeTab,
+  withDefaults,
+} from './state'
 
 function unwrap<T>(r: { ok: true; value: T } | { ok: false; error: string }): T {
   if (!r.ok) throw new Error(`expected ok, got error: ${r.error}`)
@@ -25,6 +36,18 @@ describe('parseNum', () => {
     expect(parseNum(Infinity)).toBeNaN()
     expect(parseNum(null)).toBeNaN()
     expect(parseNum(undefined)).toBeNaN()
+  })
+  it('accepts only decimal / scientific notation (regression: "0x10" was 16)', () => {
+    expect(parseNum('0x10')).toBeNaN()
+    expect(parseNum('0b101')).toBeNaN()
+    expect(parseNum('0o17')).toBeNaN()
+    expect(parseNum('-Infinity')).toBeNaN()
+    expect(parseNum('1_000')).toBeNaN()
+    expect(parseNum('\t\n')).toBeNaN()
+    expect(parseNum('.5')).toBe(0.5)
+    expect(parseNum('5.')).toBe(5)
+    expect(parseNum('+2.5E-2')).toBe(0.025)
+    expect(parseNum('1e999')).toBeNaN()
   })
 })
 
@@ -249,6 +272,20 @@ describe('stackUp', () => {
 })
 
 describe('balanceLine', () => {
+  it('reports efficiency vs. bottleneck and vs. takt separately', () => {
+    // Default tasks, takt 60: stations 55 | 60 | 15 | 50 → Σ 180; bottleneck = takt = 60, so both agree
+    const r = unwrap(balanceLine([30, 25, 20, 40, 15, 50].map((time, i) => ({ name: `t${i}`, time })), 60))
+    expect(r.stations).toHaveLength(4)
+    expect(r.maxStationTime).toBe(60)
+    expect(r.efficiency).toBeCloseTo(180 / 240, 12)
+    expect(r.efficiencyVsTakt).toBeCloseTo(180 / 240, 12)
+    // Takt 120 separates them
+    const t = unwrap(balanceLine([30, 25, 20, 40, 15, 50].map((time, i) => ({ name: `t${i}`, time })), 120))
+    // 30+25+20+40 = 115 | 15+50 = 65 → bottleneck 115
+    expect(t.efficiency).toBeCloseTo(180 / 230, 12)
+    expect(t.efficiencyVsTakt).toBeCloseTo(180 / 240, 12)
+  })
+
   const tasks = [30, 25, 20, 40, 15, 50].map((time, i) => ({ name: `T${i + 1}`, time }))
 
   it('fills stations sequentially without exceeding takt', () => {
@@ -375,5 +412,50 @@ describe('convertAll', () => {
   it('propagates errors', () => {
     expect(errorOf(convertAll('temperature', -1, 'K'))).toMatch(/absolute zero/i)
     expect(errorOf(convertAll('nope', 1, 'x'))).toMatch(/unknown quantity/i)
+  })
+})
+
+describe('regression: corrupt persisted calculator state', () => {
+  it('stackUp and balanceLine tolerate rows without a name', () => {
+    const noName = { nominal: 1, plus: 0, minus: 0, direction: 1 } as unknown as StackDim
+    expect(unwrap(stackUp([noName])).contributions[0].name).toBe('')
+    expect(errorOf(stackUp([{ ...noName, nominal: NaN }]))).toMatch(/row 1/)
+    const task = { time: 10 } as unknown as { name: string; time: number }
+    expect(unwrap(balanceLine([task], 60)).stations[0].tasks[0].name).toBe('')
+    expect(errorOf(balanceLine([{ time: 0 } as unknown as { name: string; time: number }], 60))).toMatch(/task 1/)
+  })
+
+  it('sanitizeStack drops non-objects, defaults missing fields and dedupes ids', () => {
+    expect(sanitizeStack(null)).toEqual(DEFAULT_STACK)
+    expect(sanitizeStack([1, 2])).toEqual(DEFAULT_STACK)
+    expect(sanitizeStack({ rows: { a: 1 } }).rows).toEqual(DEFAULT_STACK.rows)
+    const s = sanitizeStack({ rows: [null, 3, 'x', [], { id: 'a', nominal: 5 }, { id: 'a', name: { x: 1 }, direction: -1 }, {}], lsl: 1, usl: {} })
+    expect(s.rows).toEqual([
+      { id: 'a', name: '', nominal: '5', plus: '0', minus: '0', direction: '1' },
+      { id: 'a-2', name: '', nominal: '', plus: '0', minus: '0', direction: '-1' },
+      { id: 'row-3', name: '', nominal: '', plus: '0', minus: '0', direction: '1' },
+    ])
+    expect(s.lsl).toBe('1')
+    expect(s.usl).toBe(DEFAULT_STACK.usl)
+  })
+
+  it('sanitizeBalance drops non-objects and defaults missing fields', () => {
+    expect(sanitizeBalance('junk')).toEqual(DEFAULT_BALANCE)
+    expect(sanitizeBalance({ takt: '60', tasks: [null] })).toEqual({ takt: '60', tasks: [] })
+    expect(sanitizeBalance({ takt: null, tasks: [{ id: 'a', time: '10' }] })).toEqual({ takt: DEFAULT_BALANCE.takt, tasks: [{ id: 'a', name: '', time: '10' }] })
+    expect(sanitizeBalance({ tasks: 'x' }).tasks).toEqual(DEFAULT_BALANCE.tasks)
+  })
+
+  it('withDefaults falls back to defaults for wrong-typed fields (takt, oee, units)', () => {
+    expect(withDefaults({ shiftMinutes: { x: 1 }, breakMinutes: 15, demandPerDay: null, extra: 'drop' }, DEFAULT_TAKT)).toEqual({ ...DEFAULT_TAKT, breakMinutes: '15' })
+    expect(withDefaults({ plannedMin: [], goodCount: true, totalCount: NaN }, DEFAULT_OEE)).toEqual(DEFAULT_OEE)
+    expect(withDefaults({ category: { id: 'length' }, value: '2', from: false }, DEFAULT_UNITS)).toEqual({ ...DEFAULT_UNITS, value: '2' })
+    expect(withDefaults([null], DEFAULT_TAKT)).toBe(DEFAULT_TAKT)
+  })
+
+  it('sanitizeTab accepts only known tab ids', () => {
+    expect(sanitizeTab('balance')).toBe('balance')
+    expect(sanitizeTab({})).toBe('takt')
+    expect(sanitizeTab('nope')).toBe('takt')
   })
 })

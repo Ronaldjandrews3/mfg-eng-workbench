@@ -1,6 +1,8 @@
 import { useId } from 'react'
 import { fishboneLayout, type Fishbone } from './logic'
 
+const CAUSE_LINE_H = 13
+
 /** Inline SVG Ishikawa diagram. Colours come from CSS classes in quality.css (theme vars). */
 export default function FishboneDiagram({ fishbone }: { fishbone: Fishbone }) {
   const L = fishboneLayout(fishbone)
@@ -41,7 +43,11 @@ export default function FishboneDiagram({ fishbone }: { fishbone: Fishbone }) {
               <title>{c.full}</title>
               <line x1={c.x - 12} y1={c.y} x2={c.x} y2={c.y} className="q-fb-tick" />
               <text x={c.x - 15} y={c.y} textAnchor="end" dominantBaseline="middle">
-                {c.likely ? `★ ${c.text}` : c.text}
+                {c.lines.map((line, i) => (
+                  <tspan key={i} x={c.x - 15} dy={i === 0 ? -((c.lines.length - 1) * CAUSE_LINE_H) / 2 : CAUSE_LINE_H}>
+                    {c.likely && i === 0 ? `★ ${line}` : line}
+                  </tspan>
+                ))}
               </text>
             </g>
           ))}

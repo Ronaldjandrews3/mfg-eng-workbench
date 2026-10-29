@@ -1,8 +1,8 @@
 name: Deploy to GitHub Pages
 
+# Manual trigger: enable Pages first (Settings → Pages → Source: GitHub Actions),
+# then run this from the Actions tab. Switch to `push` once Pages is on.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:

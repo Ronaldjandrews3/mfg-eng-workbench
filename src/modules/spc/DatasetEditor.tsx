@@ -53,6 +53,11 @@ export function DatasetEditor({ dataset, analysis, onChange }: Props) {
             {parsed.invalid.length > 10 ? ', …' : ''}
           </div>
         )}
+        {parsed.warnings.map((w) => (
+          <div key={w} className="callout warn" role="alert">
+            {w}
+          </div>
+        ))}
         {analysis.notes.map((n) => (
           <div key={n} className="callout warn" role="status">
             {n}

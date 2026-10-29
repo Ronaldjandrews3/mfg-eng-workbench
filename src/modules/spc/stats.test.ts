@@ -10,9 +10,11 @@ import {
   expectedPpm,
   fmtIndex,
   histogram,
+  minMax,
   imrChart,
   normalCdf,
   parseValues,
+  range,
   runRules,
   sampleStdDev,
   SPC_CONSTANTS,
@@ -22,6 +24,7 @@ import {
   xbarRChart,
   type RuleId,
 } from './stats'
+import { fmtTick, labelRows, niceTicks } from './chartUtils'
 
 const NO_SPEC = { lsl: null, usl: null, target: null }
 const rule = (values: number[], id: RuleId, cl = 0, sigma = 1) => runRules(values, cl, sigma).find((r) => r.rule === id)!.indices
@@ -314,8 +317,8 @@ describe('capability', () => {
 
 describe('parsing and validation', () => {
   it('handles blank input', () => {
-    expect(parseValues('')).toEqual({ values: [], invalid: [] })
-    expect(parseValues('  \n\t , ;  ')).toEqual({ values: [], invalid: [] })
+    expect(parseValues('')).toEqual({ values: [], invalid: [], warnings: [] })
+    expect(parseValues('  \n\t , ;  ')).toEqual({ values: [], invalid: [], warnings: [] })
   })
 
   it('accepts newline, comma, tab, semicolon and space separators', () => {
@@ -326,6 +329,45 @@ describe('parsing and validation', () => {
     const r = parseValues('abc 1 2x NaN Infinity 0x10 -1.5e-3 .5 +4. 25,01')
     expect(r.values).toEqual([1, -0.0015, 0.5, 4, 25, 1])
     expect(r.invalid).toEqual(['abc', '2x', 'NaN', 'Infinity', '0x10'])
+  })
+
+  it('regression: warns (never silently guesses) on thousands separators', () => {
+    const a = parseValues('1,234.5\n2.5')
+    expect(a.values).toEqual([1, 234.5, 2.5]) // still split — commas are separators
+    expect(a.warnings).toHaveLength(1)
+    expect(a.warnings[0]).toMatch(/"1,234\.5" looks like a number with thousands separators/)
+    expect(a.warnings[0]).toMatch(/1 and 234\.5/)
+    const b = parseValues('25,012 25,020 -1,000,000')
+    expect(b.values).toEqual([25, 12, 25, 20, -1, 0, 0])
+    expect(b.warnings[0]).toMatch(/"25,012", "25,020", "-1,000,000" look like numbers with thousands separators/)
+  })
+
+  it('regression: warns on a column of decimal-comma values', () => {
+    const r = parseValues('10,25\n10,31\n10,28')
+    expect(r.values).toEqual([10, 25, 10, 31, 10, 28])
+    expect(r.warnings).toHaveLength(1)
+    expect(r.warnings[0]).toMatch(/decimal commas.*"10,25" → 10 and 25.*10\.25/)
+  })
+
+  it('keeps commas as plain separators without warnings', () => {
+    expect(parseValues('1.2,1.3,1.4')).toEqual({ values: [1.2, 1.3, 1.4], invalid: [], warnings: [] })
+    expect(parseValues('1, 2, 3\n4,5,6').warnings).toEqual([])
+    expect(parseValues('1,2').warnings).toEqual([]) // a single pair is a plain two-value list
+    expect(parseValues('25,01 1.5').warnings).toEqual([]) // has a decimal point → commas are separators
+  })
+
+  it('regression: min/max/range/histogram/analyze survive very large pastes (no spread into Math.min/max)', () => {
+    const big = Array.from({ length: 300_000 }, (_, i) => i % 7)
+    expect(minMax(big)).toEqual({ min: 0, max: 6 })
+    expect(minMax([])).toBeNull()
+    expect(minMax([3, -2, 9, 1])).toEqual({ min: -2, max: 9 })
+    expect(range(big)).toBe(6)
+    const h = histogram(big, NO_SPEC)!
+    expect(h.bins.reduce((s, b) => s + b.count, 0)).toBe(300_000)
+    const a = analyze({ n: 1, raw: big.join('\n'), lsl: '0', usl: '10', target: '' })
+    expect(a.values).toHaveLength(300_000)
+    expect(a.capability).not.toBeNull()
+    expect(a.histogram).not.toBeNull()
   })
 
   it('drops (and reports) an incomplete final subgroup', () => {
@@ -396,5 +438,26 @@ describe('histogram and table helpers', () => {
   it('chooses display digits from input resolution', () => {
     expect(displayDigits([25.005, 24.99])).toBe(4)
     expect(displayDigits([12, 13])).toBe(2)
+  })
+})
+
+describe('chart axis helpers (visual QA regressions)', () => {
+  it('niceTicks gives round ticks covering the range, with matching decimals', () => {
+    const x = niceTicks(24.9878, 25.0274, 5)
+    expect(x.ticks).toEqual([24.98, 24.99, 25, 25.01, 25.02, 25.03])
+    expect(x.decimals).toBe(2)
+    expect(x.ticks.map((t) => fmtTick(t, x.decimals))).toEqual(['24.98', '24.99', '25.00', '25.01', '25.02', '25.03'])
+    const r = niceTicks(0, 0.0554, 5)
+    expect(r.ticks[0]).toBe(0)
+    expect(r.ticks[r.ticks.length - 1]).toBeGreaterThanOrEqual(0.0554)
+    expect(niceTicks(0, 46, 4, { integer: true }).ticks).toEqual([0, 20, 40, 60])
+    expect(niceTicks(0, 3, 4, { integer: true }).ticks).toEqual([0, 1, 2, 3])
+    expect(niceTicks(5, 5).ticks.length).toBeGreaterThan(1)
+    expect(niceTicks(NaN, 1).ticks).toEqual([0])
+  })
+
+  it('labelRows stacks overlapping labels (Target next to Mean) and keeps distant ones on row 0', () => {
+    expect(labelRows([{ x: 100, width: 60 }, { x: 600, width: 60 }, { x: 300, width: 40 }, { x: 320, width: 40 }])).toEqual([0, 0, 0, 1])
+    expect(labelRows([{ x: 10, width: 20 }, { x: 12, width: 20 }, { x: 14, width: 20 }])).toEqual([0, 1, 2])
   })
 })

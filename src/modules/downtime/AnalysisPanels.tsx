@@ -38,8 +38,15 @@ export function ParetoPanel({ items, dimension, onDimension }: { items: ParetoIt
                 <YAxis yAxisId="min" tick={{ fontSize: 11, fill: 'var(--muted)' }} label={{ value: 'min', angle: -90, position: 'insideLeft', fill: 'var(--muted)' }} />
                 <YAxis yAxisId="pct" orientation="right" domain={[0, 1]} tickFormatter={pctTick} tick={{ fontSize: 11, fill: 'var(--muted)' }} />
                 <Tooltip contentStyle={tooltipStyle} formatter={(v: number, name: string) => (name === 'Cumulative %' ? fmtPct(v) : `${fmt(v, 0)} min`)} />
-                <Legend />
-                <Bar yAxisId="min" dataKey="minutes" name="Downtime (min)" isAnimationActive={false}>
+                {/* Bars are coloured per cell (vital few vs the rest), so the legend lists both colours explicitly. */}
+                <Legend
+                  payload={[
+                    { value: 'Vital few (min)', type: 'square', id: 'vital', color: 'var(--chart-2)' },
+                    { value: 'Other (min)', type: 'square', id: 'other', color: 'color-mix(in srgb, var(--chart-1) 45%, transparent)' },
+                    { value: 'Cumulative %', type: 'line', id: 'cum', color: 'var(--chart-4)' },
+                  ]}
+                />
+                <Bar yAxisId="min" dataKey="minutes" name="Downtime (min)" fill="var(--chart-1)" isAnimationActive={false}>
                   {items.map((i) => (
                     <Cell key={i.key} fill={i.vital ? 'var(--chart-2)' : 'var(--chart-1)'} fillOpacity={i.vital ? 1 : 0.45} />
                   ))}

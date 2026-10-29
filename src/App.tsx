@@ -1,6 +1,7 @@
 import { Suspense, lazy, useState } from 'react'
 import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Button } from './components/ui'
+import { ErrorBoundary } from './components/ErrorBoundary'
 import DashboardPage from './modules/dashboard'
 
 // Module pages load on demand so the first paint only ships the dashboard.
@@ -11,12 +12,12 @@ const QualityPage = lazy(() => import('./modules/quality'))
 const ChangesPage = lazy(() => import('./modules/changes'))
 
 const NAV = [
-  { path: '/', label: 'Dashboard', element: <DashboardPage /> },
-  { path: '/calculators', label: 'Calculators', element: <CalculatorsPage /> },
-  { path: '/spc', label: 'SPC & Capability', element: <SpcPage /> },
-  { path: '/downtime', label: 'Downtime & OEE', element: <DowntimePage /> },
-  { path: '/quality', label: 'PFMEA & Root Cause', element: <QualityPage /> },
-  { path: '/changes', label: 'Changes & Handover', element: <ChangesPage /> },
+  { path: '/', label: 'Dashboard', module: undefined, element: <DashboardPage /> },
+  { path: '/calculators', label: 'Calculators', module: 'calculators', element: <CalculatorsPage /> },
+  { path: '/spc', label: 'SPC & Capability', module: 'spc', element: <SpcPage /> },
+  { path: '/downtime', label: 'Downtime & OEE', module: 'downtime', element: <DowntimePage /> },
+  { path: '/quality', label: 'PFMEA & Root Cause', module: 'quality', element: <QualityPage /> },
+  { path: '/changes', label: 'Changes & Handover', module: 'changes', element: <ChangesPage /> },
 ] as const
 
 export default function App() {
@@ -49,7 +50,7 @@ export default function App() {
         <Suspense fallback={<p className="muted">Loading…</p>}>
           <Routes>
             {NAV.map((n) => (
-              <Route key={n.path} path={n.path} element={n.element} />
+              <Route key={n.path} path={n.path} element={<ErrorBoundary module={n.module}>{n.element}</ErrorBoundary>} />
             ))}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

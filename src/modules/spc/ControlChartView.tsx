@@ -1,7 +1,8 @@
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Card } from '../../components/ui'
 import { fmt } from '../../lib/format'
-import type { ChartSeries } from './stats'
+import { fmtTick, niceTicks } from './chartUtils'
+import { minMax, type ChartSeries } from './stats'
 
 interface Props {
   title: string
@@ -29,10 +30,12 @@ function renderDot(props: DotProps) {
 
 export function ControlChartView({ title, series, flagged, digits, unit, xLabel }: Props) {
   const data = series.values.map((v, i) => ({ i: i + 1, v, ooc: flagged.has(i) }))
+  // Loop-based min/max: spreading a large series into Math.min/max overflows the call stack.
   const ys = [series.ucl, series.lcl, series.cl, ...series.values.filter((v): v is number => v !== null)]
-  const lo = Math.min(...ys)
-  const hi = Math.max(...ys)
-  const pad = hi > lo ? (hi - lo) * 0.12 : Math.abs(hi) * 0.01 || 1
+  const { min: lo, max: hi } = minMax(ys) as { min: number; max: number }
+  const pad = hi > lo ? (hi - lo) * 0.08 : Math.abs(hi) * 0.01 || 1
+  // Round ticks (25.00, 25.01 …) instead of Recharts' raw domain ends; never dip below 0 when nothing is negative.
+  const axis = niceTicks(lo >= 0 ? Math.max(0, lo - pad) : lo - pad, hi + pad, 5)
   const flaggedList = [...flagged].sort((a, b) => a - b)
 
   return (
@@ -42,7 +45,12 @@ export function ControlChartView({ title, series, flagged, digits, unit, xLabel 
           <LineChart data={data} margin={{ top: 10, right: 90, bottom: 4, left: 4 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
             <XAxis dataKey="i" tick={{ fill: 'var(--muted)', fontSize: 12 }} stroke="var(--border)" />
-            <YAxis domain={[lo - pad, hi + pad]} tickFormatter={(v: number) => fmt(v, digits)} width={72} tick={{ fill: 'var(--muted)', fontSize: 12 }} stroke="var(--border)" />
+            <YAxis
+              domain={[axis.ticks[0], axis.ticks[axis.ticks.length - 1]]}
+              ticks={axis.ticks}
+              interval={0}
+              tickFormatter={(v: number) => fmtTick(v, axis.decimals)}
+              width={72} tick={{ fill: 'var(--muted)', fontSize: 12 }} stroke="var(--border)" />
             <Tooltip
               formatter={(v: number) => [`${fmt(v, digits)} ${unit}`, series.label]}
               labelFormatter={(l) => `${xLabel} ${l}`}

@@ -1,0 +1,10 @@
+/* SPC module styles. Shared tokens and base components live in src/index.css. */
+
+/* Capability stat cards: wide screens keep roomy cards; phones show two per row instead of nine stacked cards. */
+.spc-stat-grid { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.spc-stat-grid .stat { min-width: 0; }
+@media (max-width: 520px) {
+  .spc-stat-grid { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+  .spc-stat-grid .stat { padding: 10px; }
+  .spc-stat-grid .stat-value { font-size: 1.25rem; overflow-wrap: anywhere; }
+}

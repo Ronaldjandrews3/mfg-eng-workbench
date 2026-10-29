@@ -15,7 +15,7 @@ export function EventTable({ events, sortDir, onToggleSort, onEdit, onDelete, ed
   if (events.length === 0) return <EmptyState>No downtime events match the current filters.</EmptyState>
   return (
     <div className="table-wrap">
-      <table aria-label="Downtime events">
+      <table aria-label="Downtime events" className="dt-events-table">
         <thead>
           <tr>
             <th aria-sort={sortDir === 'asc' ? 'ascending' : 'descending'}>
@@ -31,9 +31,7 @@ export function EventTable({ events, sortDir, onToggleSort, onEdit, onDelete, ed
             <th>Reason</th>
             <th>Reported by</th>
             <th>
-              <span className="sr-only" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>
-                Actions
-              </span>
+              <span className="sr-only">Actions</span>
             </th>
           </tr>
         </thead>
@@ -53,7 +51,7 @@ export function EventTable({ events, sortDir, onToggleSort, onEdit, onDelete, ed
               <td>{e.planned ? <Badge tone="info">Planned</Badge> : <Badge tone="bad">Unplanned</Badge>}</td>
               <td>{e.reason}</td>
               <td>{e.reportedBy}</td>
-              <td style={{ whiteSpace: 'nowrap' }}>
+              <td className="dt-row-actions">
                 <Button variant="ghost" onClick={() => onEdit(e)} aria-label={`Edit ${e.machine} event at ${formatDateTime(e.start)}`}>
                   Edit
                 </Button>

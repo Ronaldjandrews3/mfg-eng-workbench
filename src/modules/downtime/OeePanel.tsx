@@ -15,6 +15,8 @@ interface Props {
 
 const toNum = (s: string) => (s.trim() === '' ? NaN : Number(s))
 const tone = (v: number | null, good: number, warn: number): Tone => (v === null ? 'neutral' : v >= good ? 'good' : v >= warn ? 'warn' : 'bad')
+/** A data error (performance > 100 %) is never shown as 'good'. */
+const flagged = (t: Tone, dataError: boolean): Tone => (dataError && t === 'good' ? 'warn' : t)
 
 export function OeePanel({ records, events, lines, today, onAdd, onDelete }: Props) {
   const [form, setForm] = useState({ date: today, line: lines[0] ?? '', shift: '1st', planned: '480', run: '', cycle: '', total: '', good: '' })
@@ -54,13 +56,16 @@ export function OeePanel({ records, events, lines, today, onAdd, onDelete }: Pro
     <div className="stack">
       <Card title="Shift OEE entry">
         <form onSubmit={save} noValidate aria-label="Shift OEE entry" className="stack" style={{ gap: 12 }}>
-          <div className="form-grid">
+          <div className="form-grid dt-form-grid">
             <Field label="Shift date" type="date" value={form.date} onChange={(e) => set('date', e.target.value)} />
             <Field label="OEE line" value={form.line} onChange={(e) => set('line', e.target.value)} list="dt-line-list-oee" />
             <SelectField label="Shift" value={form.shift} onChange={(e) => set('shift', e.target.value)} options={SHIFTS.map((s) => ({ value: s.id, label: s.label }))} />
             <Field label="Planned time" type="number" min={0} suffix="min" value={form.planned} onChange={(e) => set('planned', e.target.value)} hint="Shift length minus planned stops" />
             <Field label="Run time" type="number" min={0} suffix="min" value={form.run} onChange={(e) => set('run', e.target.value)} />
             <div className="field">
+              <span className="dt-label-spacer" aria-hidden="true">
+                Derive
+              </span>
               <Button onClick={derive}>Derive run time from log</Button>
             </div>
             <Field label="Ideal cycle time" type="number" min={0} step="any" suffix="s/part" value={form.cycle} onChange={(e) => set('cycle', e.target.value)} />
@@ -75,9 +80,14 @@ export function OeePanel({ records, events, lines, today, onAdd, onDelete }: Pro
           {note && <div className="callout">{note}</div>}
           <div className="grid grid-4">
             <Stat label="Availability" value={fmtPct(result.availability)} tone={tone(result.availability, 0.9, 0.75)} />
-            <Stat label="Performance" value={fmtPct(result.performance)} tone={tone(result.performance, 0.95, 0.8)} />
+            <Stat
+              label="Performance"
+              value={fmtPct(result.performance)}
+              tone={result.performanceDataError ? 'warn' : tone(result.performance, 0.95, 0.8)}
+              hint={result.performanceDataError ? `Data error: raw ${fmtPct(result.performanceRaw)}, clamped to 100%` : undefined}
+            />
             <Stat label="Quality" value={fmtPct(result.quality)} tone={tone(result.quality, 0.99, 0.95)} />
-            <Stat label="OEE" value={fmtPct(result.oee)} tone={tone(result.oee, 0.85, 0.6)} hint="World class ≥ 85%" />
+            <Stat label="OEE" value={fmtPct(result.oee)} tone={flagged(tone(result.oee, 0.85, 0.6), result.performanceDataError)} hint="World class ≥ 85%" />
           </div>
           {blocking.length > 0 && (
             <div className="callout bad" role="alert">
@@ -87,7 +97,7 @@ export function OeePanel({ records, events, lines, today, onAdd, onDelete }: Pro
             </div>
           )}
           {result.warnings.map((w) => (
-            <div key={w} className="callout warn">
+            <div key={w} className="callout warn" role="alert">
               {w}
             </div>
           ))}
@@ -105,13 +115,19 @@ export function OeePanel({ records, events, lines, today, onAdd, onDelete }: Pro
         ) : (
           <div className="chart-box">
             <ResponsiveContainer>
-              <LineChart data={chartData} margin={{ top: 8, right: 16, bottom: 8, left: 0 }}>
+              <LineChart data={chartData} margin={{ top: 12, right: 24, bottom: 8, left: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                 <XAxis dataKey="label" tick={{ fontSize: 11, fill: 'var(--muted)' }} />
                 <YAxis domain={[0, 1]} tickFormatter={(v: number) => `${Math.round(v * 100)}%`} tick={{ fontSize: 11, fill: 'var(--muted)' }} />
                 <Tooltip contentStyle={{ background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text)' }} formatter={(v: number) => fmtPct(v)} />
-                <Legend />
-                <ReferenceLine y={0.85} stroke="var(--good)" strokeDasharray="4 4" label={{ value: 'World class 85%', fill: 'var(--good)', fontSize: 11, position: 'insideBottomRight' }} />
+                {/* The 85% line is named in the legend, so no in-plot label can be clipped or cover the last point. */}
+                <Legend
+                  payload={[
+                    { value: 'OEE', type: 'line', id: 'oee', color: 'var(--chart-1)' },
+                    { value: 'World class 85%', type: 'plainline', id: 'wc', color: 'var(--good)', payload: { strokeDasharray: '4 4' } },
+                  ]}
+                />
+                <ReferenceLine y={0.85} stroke="var(--good)" strokeDasharray="4 4" />
                 <Line type="monotone" dataKey="oee" name="OEE" stroke="var(--chart-1)" strokeWidth={2} dot isAnimationActive={false} connectNulls />
               </LineChart>
             </ResponsiveContainer>
@@ -124,7 +140,7 @@ export function OeePanel({ records, events, lines, today, onAdd, onDelete }: Pro
           <EmptyState>No shifts recorded yet.</EmptyState>
         ) : (
           <div className="table-wrap">
-            <table aria-label="OEE history">
+            <table aria-label="OEE history" className="dt-oee-history">
               <thead>
                 <tr>
                   <th>Date</th>
@@ -154,12 +170,15 @@ export function OeePanel({ records, events, lines, today, onAdd, onDelete }: Pro
                         {fmt(r.goodCount, 0)} / {fmt(r.totalCount, 0)}
                       </td>
                       <td className="num">{fmtPct(o.availability)}</td>
-                      <td className="num">{fmtPct(o.performance)}</td>
+                      <td className="num" title={o.performanceDataError ? `Data error: raw performance ${fmtPct(o.performanceRaw)}` : undefined}>
+                        {fmtPct(o.performance)}
+                        {o.performanceDataError && <span aria-label="data error: performance above 100%"> ⚠</span>}
+                      </td>
                       <td className="num">{fmtPct(o.quality)}</td>
                       <td className="num">
                         <strong>{fmtPct(o.oee)}</strong>
                       </td>
-                      <td>
+                      <td className="dt-row-actions">
                         <Button
                           variant="ghost"
                           aria-label={`Delete OEE record ${r.date} ${r.shift} ${r.line}`}

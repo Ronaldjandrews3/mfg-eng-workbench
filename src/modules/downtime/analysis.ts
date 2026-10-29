@@ -236,10 +236,12 @@ export interface ReliabilityMetrics {
  * MTTR = unplanned downtime / failures
  * MTBF = (scheduled time − unplanned downtime) / failures
  * A    = MTBF / (MTBF + MTTR)
+ * MTBF and A need a scheduled time: when it is missing, 0 or non-finite they are null (shown as —), never 0.
  */
 export function reliabilityMetrics(failures: number, unplannedMin: number, scheduledMin: number): ReliabilityMetrics {
   if (!(failures > 0)) return { mttr: null, mtbf: null, availability: null }
   const mttr = unplannedMin / failures
+  if (!Number.isFinite(scheduledMin) || scheduledMin <= 0) return { mttr, mtbf: null, availability: null }
   const mtbf = Math.max(0, scheduledMin - unplannedMin) / failures
   const denom = mtbf + mttr
   return { mttr, mtbf, availability: denom > 0 ? mtbf / denom : null }
@@ -452,10 +454,18 @@ export interface OeeResult {
   errors: string[]
   /** Suspicious but computable (e.g. performance > 100%). */
   warnings: string[]
+  /** Unclamped performance; may exceed 1 when the inputs are inconsistent. */
+  performanceRaw: number | null
+  /**
+   * True when performance > 100 % — the ideal cycle time is too long or the counts are wrong.
+   * `performance` (and therefore OEE) is clamped to 100 %, matching the Calculators module.
+   */
+  performanceDataError: boolean
 }
 
 /**
  * A = run / planned; P = (ideal cycle × total) / run; Q = good / total; OEE = A × P × Q.
+ * - P > 100 % is a data error: P is clamped to 1 for display and OEE, `performanceDataError` is set and a warning added.
  * - planned ≤ 0 → error, nothing computed.
  * - good > total → error, Q and OEE null (A, P still shown).
  * - run = 0 → A = 0, P undefined, OEE = 0 (nothing was produced in planned time).
@@ -463,7 +473,7 @@ export interface OeeResult {
 export function computeOee(i: OeeInput): OeeResult {
   const errors: string[] = []
   const warnings: string[] = []
-  const nul: OeeResult = { availability: null, performance: null, quality: null, oee: null, errors, warnings }
+  const nul: OeeResult = { availability: null, performance: null, quality: null, oee: null, errors, warnings, performanceRaw: null, performanceDataError: false }
   const finite = [i.plannedMin, i.runMin, i.idealCycleSec, i.totalCount, i.goodCount].every(Number.isFinite)
   if (!finite) {
     errors.push('All OEE inputs must be numbers')
@@ -485,16 +495,22 @@ export function computeOee(i: OeeInput): OeeResult {
   if (i.goodCount > i.totalCount) errors.push('Good count cannot exceed total count')
 
   const availability = i.runMin / i.plannedMin
-  const performance = i.runMin > 0 && i.idealCycleSec > 0 ? (i.idealCycleSec * i.totalCount) / 60 / i.runMin : null
+  const performanceRaw = i.runMin > 0 && i.idealCycleSec > 0 ? (i.idealCycleSec * i.totalCount) / 60 / i.runMin : null
+  const performanceDataError = performanceRaw !== null && performanceRaw > 1 + 1e-9
+  const performance = performanceRaw === null ? null : Math.min(1, performanceRaw)
   const quality = i.totalCount > 0 && i.goodCount <= i.totalCount ? i.goodCount / i.totalCount : null
-  if (performance !== null && performance > 1) warnings.push('Performance above 100% — check the ideal cycle time or counts')
+  if (performanceRaw !== null && performanceDataError) {
+    warnings.push(
+      `Data error: performance is ${(performanceRaw * 100).toFixed(1)}% (above 100%) — check the ideal cycle time or counts. Performance is clamped to 100% for OEE.`,
+    )
+  }
 
   let oee: number | null = null
   if (i.goodCount > i.totalCount || i.idealCycleSec <= 0) oee = null
   else if (availability === 0) oee = 0
   else if (performance !== null && quality !== null) oee = availability * performance * quality
   else if (i.totalCount === 0) oee = 0
-  return { availability, performance, quality, oee, errors, warnings }
+  return { availability, performance, quality, oee, errors, warnings, performanceRaw, performanceDataError }
 }
 
 export const SHIFTS = [
@@ -513,13 +529,45 @@ export function shiftWindow(date: string, shift: string): DateRange | null {
 }
 
 /**
+ * Minutes covered by the union of the events' intervals inside `win` (overlapping or touching stops are
+ * merged, so concurrent stops on two machines of the same line count once).
+ */
+export function unionMinutes(events: DowntimeEvent[], win: DateRange): number {
+  const lo = win.start.getTime()
+  const hi = win.end.getTime()
+  const spans: [number, number][] = []
+  for (const e of events) {
+    const s = Math.max(Date.parse(e.start), lo)
+    const en = Math.min(Date.parse(e.end), hi)
+    if (en > s) spans.push([s, en])
+  }
+  spans.sort((a, b) => a[0] - b[0])
+  let total = 0
+  let curStart = NaN
+  let curEnd = NaN
+  for (const [s, en] of spans) {
+    if (Number.isNaN(curEnd) || s > curEnd) {
+      if (!Number.isNaN(curEnd)) total += curEnd - curStart
+      curStart = s
+      curEnd = en
+    } else if (en > curEnd) curEnd = en
+  }
+  if (!Number.isNaN(curEnd)) total += curEnd - curStart
+  return total / MS_PER_MIN
+}
+
+/**
  * Run time derived from the log: planned time − unplanned downtime on that line inside the shift window.
+ * The line is down while any of its machines is down, so overlapping stops are merged (not summed).
  * Planned stops are assumed to be already excluded from "planned time". Clamped to [0, planned].
  */
 export function deriveRunTime(events: DowntimeEvent[], line: string, date: string, shift: string, plannedMin: number): { runMin: number; downtimeMin: number } | null {
   const win = shiftWindow(date, shift)
   if (!win || !Number.isFinite(plannedMin) || plannedMin <= 0) return null
-  const downtimeMin = events.filter((e) => e.line === line && !e.planned).reduce((s, e) => s + overlapMinutes(e, win), 0)
+  const downtimeMin = unionMinutes(
+    events.filter((e) => e.line === line && !e.planned),
+    win,
+  )
   return { runMin: Math.min(plannedMin, Math.max(0, plannedMin - downtimeMin)), downtimeMin }
 }
 

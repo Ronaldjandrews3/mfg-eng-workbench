@@ -31,9 +31,9 @@ import { EventForm } from './EventForm'
 import { EventTable } from './EventTable'
 import { OeePanel } from './OeePanel'
 import { seedEvents, seedOee } from './seed'
-import { EVENTS_KEY, OEE_KEY } from './summary'
+import { EVENTS_KEY, OEE_KEY, SEEDED_KEY } from './summary'
+import './downtime.css'
 
-const SEEDED_KEY = 'downtime.seeded'
 type TabId = 'log' | 'pareto' | 'trend' | 'oee'
 
 export default function DowntimePage() {
@@ -115,25 +115,27 @@ export default function DowntimePage() {
         }
       />
 
-      <Card title="Filters">
-        <div className="form-grid">
+      <Card
+        title="Filters"
+        actions={
+          <Button
+            variant="ghost"
+            onClick={() => {
+              setFilters({ line: '', machine: '', category: '' })
+              setFrom(dayKey(addDays(now, -13)))
+              setTo(dayKey(now))
+            }}
+          >
+            Reset filters
+          </Button>
+        }
+      >
+        <div className="form-grid dt-form-grid">
           <Field label="From" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
           <Field label="To" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
           <SelectField label="Filter line" value={filters.line} onChange={(e) => setFilters({ ...filters, line: e.target.value, machine: '' })} options={[{ value: '', label: 'All lines' }, ...lines]} />
           <SelectField label="Filter machine" value={filters.machine} onChange={(e) => setFilters({ ...filters, machine: e.target.value })} options={[{ value: '', label: 'All machines' }, ...machines]} />
           <SelectField label="Filter category" value={filters.category} onChange={(e) => setFilters({ ...filters, category: e.target.value })} options={[{ value: '', label: 'All categories' }, ...CATEGORIES]} />
-          <div className="field">
-            <Button
-              variant="ghost"
-              onClick={() => {
-                setFilters({ line: '', machine: '', category: '' })
-                setFrom(dayKey(addDays(now, -13)))
-                setTo(dayKey(now))
-              }}
-            >
-              Reset filters
-            </Button>
-          </div>
         </div>
         {!range && (
           <div className="callout bad" role="alert" style={{ marginTop: 12 }}>

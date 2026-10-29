@@ -5,12 +5,7 @@ import { fmt, fmtPct } from '../../lib/format'
 import { readStored, uid, usePersistentState } from '../../lib/storage'
 import { balanceLine, parseNum, taktTime } from './lib'
 import { Formula, InputError, NumField } from './parts'
-import { DEFAULT_BALANCE, DEFAULT_TAKT, KEYS, taktInputFromState, withDefaults, type BalanceState, type TaskRow } from './state'
-
-function normalise(stored: unknown): BalanceState {
-  const s = withDefaults(stored, DEFAULT_BALANCE)
-  return { ...s, tasks: Array.isArray(s.tasks) ? s.tasks : [] }
-}
+import { DEFAULT_BALANCE, DEFAULT_TAKT, KEYS, sanitizeBalance, taktInputFromState, withDefaults, type BalanceState, type TaskRow } from './state'
 
 /** Takt computed from the Takt tab's saved inputs, if valid. */
 function taktFromTaktTab(): number | null {
@@ -20,8 +15,8 @@ function taktFromTaktTab(): number | null {
 
 export default function BalanceCalculator() {
   const [stored, setState, reset] = usePersistentState<BalanceState>(KEYS.balance, DEFAULT_BALANCE)
-  const s = normalise(stored)
-  const update = (fn: (prev: BalanceState) => BalanceState) => setState((prev) => fn(normalise(prev)))
+  const s = sanitizeBalance(stored)
+  const update = (fn: (prev: BalanceState) => BalanceState) => setState((prev) => fn(sanitizeBalance(prev)))
   const setTask = (id: string, patch: Partial<TaskRow>) => update((p) => ({ ...p, tasks: p.tasks.map((t) => (t.id === id ? { ...t, ...patch } : t)) }))
   const addTask = () => update((p) => ({ ...p, tasks: [...p.tasks, { id: uid(), name: '', time: '' }] }))
   const removeTask = (id: string) => update((p) => ({ ...p, tasks: p.tasks.filter((t) => t.id !== id) }))
@@ -91,8 +86,9 @@ export default function BalanceCalculator() {
             <div className="grid grid-2">
               <Stat label="Stations" value={v ? String(v.stations.length) : '—'} hint="Sequential fill, never exceeding takt" />
               <Stat label="Theoretical minimum" value={v ? String(v.theoreticalMinStations) : '—'} hint="⌈Σ task time ÷ takt⌉" />
-              <Stat label="Balance efficiency" value={fmtPct(v?.efficiency)} tone={v ? (v.efficiency >= 0.85 ? 'good' : v.efficiency >= 0.7 ? 'warn' : 'bad') : 'neutral'} hint="Σ task ÷ (stations × max station time)" />
-              <Stat label="Balance delay" value={fmtPct(v?.balanceDelay)} hint="1 − efficiency" />
+              <Stat label="Balance efficiency (vs. bottleneck)" value={fmtPct(v?.efficiency)} tone={v ? (v.efficiency >= 0.85 ? 'good' : v.efficiency >= 0.7 ? 'warn' : 'bad') : 'neutral'} hint="Σ task ÷ (stations × bottleneck station time)" />
+              <Stat label="Balance delay" value={fmtPct(v?.balanceDelay)} hint="1 − efficiency vs. bottleneck" />
+              <Stat label="Efficiency vs. takt" value={fmtPct(v?.efficiencyVsTakt)} tone={v ? (v.efficiencyVsTakt > 1 + 1e-9 ? 'bad' : 'neutral') : 'neutral'} hint="Σ task ÷ (stations × takt) — line utilisation at takt" />
             </div>
             <Formula>
               Total work {fmt(v?.totalWork, 1)} s · bottleneck {fmt(v?.maxStationTime, 1)} s · takt {fmt(Number.isFinite(takt) ? takt : null, 1)} s
@@ -108,7 +104,7 @@ export default function BalanceCalculator() {
               <BarChart data={chartData} margin={{ top: 16, right: 16, bottom: 0, left: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                 <XAxis dataKey="name" stroke="var(--muted)" />
-                <YAxis stroke="var(--muted)" unit=" s" domain={[0, (max: number) => Math.ceil(Math.max(max, takt) * 1.1)]} />
+                <YAxis stroke="var(--muted)" unit=" s" domain={[0, (max: number) => Math.ceil((Math.max(max, takt) * 1.1) / 10) * 10]} allowDecimals={false} />
                 <Tooltip formatter={(val: number) => [`${fmt(val, 1)} s`, 'Load']} contentStyle={{ background: 'var(--surface)', border: '1px solid var(--border)' }} />
                 <ReferenceLine y={takt} stroke="var(--chart-2)" strokeDasharray="6 3" label={{ value: `Takt ${fmt(takt, 1)} s`, position: 'insideTopRight', fill: 'var(--chart-2)' }} />
                 <Bar dataKey="load" radius={[4, 4, 0, 0]}>

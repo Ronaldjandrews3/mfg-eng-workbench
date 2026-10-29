@@ -3,7 +3,7 @@ import { fmt, fmtPct } from '../../lib/format'
 import { usePersistentState, uid } from '../../lib/storage'
 import { parseNum, stackUp, type StackDim } from './lib'
 import { Formula, InputError, NumField } from './parts'
-import { DEFAULT_STACK, KEYS, withDefaults, type StackRow, type StackState } from './state'
+import { DEFAULT_STACK, KEYS, sanitizeStack, type StackRow, type StackState } from './state'
 
 const DIRECTIONS = [
   { value: '1', label: '+ (opens gap)' },
@@ -15,16 +15,11 @@ function PassBadge({ pass }: { pass: boolean | null }) {
   return <Badge tone={pass ? 'good' : 'bad'}>{pass ? 'PASS' : 'FAIL'}</Badge>
 }
 
-function normalise(stored: unknown): StackState {
-  const s = withDefaults(stored, DEFAULT_STACK)
-  return { ...s, rows: Array.isArray(s.rows) ? s.rows : [] }
-}
-
 export default function StackCalculator() {
   const [stored, setState, reset] = usePersistentState<StackState>(KEYS.stack, DEFAULT_STACK)
-  const s = normalise(stored)
+  const s = sanitizeStack(stored)
   const rows = s.rows
-  const update = (fn: (prev: StackState) => StackState) => setState((prev) => fn(normalise(prev)))
+  const update = (fn: (prev: StackState) => StackState) => setState((prev) => fn(sanitizeStack(prev)))
   const setRow = (id: string, patch: Partial<StackRow>) => update((p) => ({ ...p, rows: p.rows.map((r) => (r.id === id ? { ...r, ...patch } : r)) }))
   const addRow = () => update((p) => ({ ...p, rows: [...p.rows, { id: uid(), name: '', nominal: '', plus: '0', minus: '0', direction: '1' }] }))
   const removeRow = (id: string) => update((p) => ({ ...p, rows: p.rows.filter((r) => r.id !== id) }))

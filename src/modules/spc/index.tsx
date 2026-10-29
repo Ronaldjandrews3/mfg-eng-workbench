@@ -5,6 +5,7 @@ import { DatasetEditor } from './DatasetEditor'
 import { ACTIVE_KEY, DATASETS_KEY, newDataset, SAMPLE_DATASETS, sanitizeDatasets, type SpcDataset } from './model'
 import { Results } from './Results'
 import { analyze } from './stats'
+import './spc.css'
 
 export default function SpcPage() {
   const [stored, setStored] = usePersistentState<SpcDataset[]>(DATASETS_KEY, SAMPLE_DATASETS)

@@ -12,10 +12,31 @@
 @media (max-width: 520px) { .q-root .q-span-2 { grid-column: auto; } }
 .q-root .q-toolbar { margin-bottom: 12px; }
 .q-root .q-overdue { color: var(--bad); font-weight: 600; }
-.q-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+/* Containing blocks for visually-hidden (.sr-only) text so it can never widen the page. */
+.q-root, .q-root .q-check, .q-root th { position: relative; }
 
-.q-root .q-pfmea td { min-width: 0; }
-.q-root .q-pfmea td:nth-child(-n + 3) { min-width: 160px; }
+/* PFMEA worksheet: fixed column plan that fits a ~1000px card; narrower screens scroll inside .table-wrap only. */
+.q-root .q-pfmea { table-layout: fixed; min-width: 980px; }
+.q-root .q-pfmea th, .q-root .q-pfmea td { padding: 8px 5px; overflow-wrap: anywhere; }
+.q-root .q-pfmea th { overflow-wrap: normal; }
+.q-root .q-pfmea .q-w-step { width: 12%; }
+.q-root .q-pfmea .q-w-mode { width: 13%; }
+.q-root .q-pfmea .q-w-cause { width: 15%; }
+.q-root .q-pfmea .q-w-action { width: 14%; }
+.q-root .q-pfmea .q-w-sod { width: 54px; }
+.q-root .q-pfmea .q-w-rpn { width: 46px; }
+.q-root .q-pfmea .q-w-ap { width: 50px; }
+.q-root .q-pfmea .q-w-status { width: 92px; }
+.q-root .q-pfmea .q-w-actions { width: 84px; }
+.q-root .q-pfmea td.q-sod { white-space: nowrap; overflow-wrap: normal; }
+.q-root .q-clamp { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
+.q-root .q-clamp-2 { -webkit-line-clamp: 2; line-clamp: 2; }
+.q-root .q-clamp-3 { -webkit-line-clamp: 3; line-clamp: 3; }
+.q-root .q-pre { white-space: pre-line; }
+/* Row actions stay pinned to the right edge of the scroll box when the table overflows. */
+.q-root .q-pfmea .q-sticky-col { position: sticky; right: 0; z-index: 1; background: var(--surface); box-shadow: -6px 0 6px -6px rgba(0, 0, 0, 0.35); }
+.q-root .q-row-actions { display: flex; flex-direction: column; align-items: stretch; gap: 2px; }
+.q-root .q-btn-sm { padding: 4px 6px; font-size: 0.82rem; }
 .q-root tr.q-selected td { background: var(--info-bg); }
 
 /* List of analyses */
@@ -27,19 +48,23 @@
 .q-root .q-whys { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
 
 /* Fishbone */
-.q-root .q-fishbone-wrap { overflow-x: auto; }
-.q-root .q-fishbone { width: 100%; min-width: 640px; height: auto; display: block; }
+.q-root .q-fishbone-wrap { overflow-x: auto; max-width: 100%; }
+.q-root .q-fishbone-wrap:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Scales with its viewBox; below ~880px it keeps that width (cause text ≥ 10.5px) and scrolls inside the wrapper. */
+.q-root .q-fishbone { width: 100%; min-width: 880px; height: auto; display: block; }
+.q-root .q-scroll-hint { margin: 0 0 6px; }
+.q-root .q-saved .btn { max-width: 100%; overflow-wrap: anywhere; text-align: left; }
 .q-fb-spine { stroke: var(--text); stroke-width: 3; }
 .q-fb-arrow { fill: var(--text); }
 .q-fb-bone { stroke: var(--muted); stroke-width: 2; }
 .q-fb-head { fill: var(--info-bg); stroke: var(--info); stroke-width: 2; }
-.q-fb-head-text { fill: var(--info); font-size: 14px; font-weight: 700; }
-.q-fb-label { fill: var(--text); font-size: 14px; font-weight: 700; }
+.q-fb-head-text { fill: var(--info); font-size: 15px; font-weight: 700; }
+.q-fb-label { fill: var(--text); font-size: 15px; font-weight: 700; }
 .q-fb-tick { stroke: var(--muted); stroke-width: 1.5; }
-.q-fb-cause text { fill: var(--text); font-size: 11px; }
+.q-fb-cause text { fill: var(--text); font-size: 12px; }
 .q-fb-cause.likely text { fill: var(--bad); font-weight: 700; }
 .q-fb-cause.likely .q-fb-tick { stroke: var(--bad); stroke-width: 2.5; }
-.q-fb-more { fill: var(--muted); font-size: 11px; font-style: italic; }
+.q-fb-more { fill: var(--muted); font-size: 12px; font-style: italic; }
 .q-root .q-causes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .q-root .q-causes li { display: flex; gap: 6px; align-items: center; justify-content: space-between; padding: 4px 6px; border-radius: 6px; }
 .q-root .q-causes li.likely { background: var(--bad-bg); }

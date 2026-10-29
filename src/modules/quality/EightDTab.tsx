@@ -79,7 +79,7 @@ export default function EightDTab() {
                   <th className="num">Progress</th>
                   <th>Status</th>
                   <th>
-                    <span className="q-sr-only">Open</span>
+                    <span className="sr-only">Open</span>
                   </th>
                 </tr>
               </thead>

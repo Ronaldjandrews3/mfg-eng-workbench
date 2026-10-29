@@ -1,7 +1,7 @@
 import { STORAGE_PREFIX } from '../../lib/storage'
 import {
   AP_TABLE, MAX_WHYS, SEED_PFMEA, actionPriority, addCause, addWhy, afterRatings, apCounts, causesByCategory, closeEightD,
-  completeWhys, detectionColumn, eightDProgress, emptyDraft, filterRows, fishboneLayout, isOverdue, isValidRating,
+  CATEGORIES, completeWhys, detectionColumn, eightDProgress, emptyDraft, filterRows, fishboneLayout, isOverdue, isValidRating,
   newEightD, newFiveWhys, occurrenceBand, parseRating, pfmeaCsvRows, previewDraft, removeCause, removeWhy, rowAfterAp,
   rowToDraft, rpn, sanitizeEightDs, sanitizeFishbones, sanitizePfmea, sanitizeWhys, setDiscipline, severityBand, sortRows,
   toggleLikely, truncate, validateDraft, whysCompletionErrors, wrapText, type ActionPriority, type Fishbone, type PfmeaRow,
@@ -303,6 +303,11 @@ describe('Fishbone', () => {
       expect(c.x).toBeLessThan(method.x2)
     }
     expect(L.head.lines).toEqual(['Weld porosity'])
+    // Diagram bone uses the same category label as the cards; long causes wrap to two lines, full text kept for the tooltip.
+    expect(L.bones.find((b) => b.category === 'environment')!.label).toBe(CATEGORIES.find((c) => c.id === 'environment')!.label)
+    const long = fishboneLayout(addCause(base, 'man', 'Welder not trained on new wire feed settings', 'w1')).bones[0].causes[0]
+    expect(long.lines).toEqual(['Welder not trained on', 'new wire feed settings'])
+    expect(long.full).toBe('Welder not trained on new wire feed settings')
   })
   it('truncates and wraps text', () => {
     expect(truncate('abcdef', 4)).toBe('abc…')

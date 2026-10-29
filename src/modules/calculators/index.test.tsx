@@ -175,7 +175,7 @@ describe('CalculatorsPage', () => {
       await openTab(user, 'Line balancing')
       expect(statValue('Stations')).toBe('4')
       expect(statValue('Theoretical minimum')).toBe('3')
-      expect(statValue('Balance efficiency')).toBe('75.0%')
+      expect(statValue('Balance efficiency (vs. bottleneck)')).toBe('75.0%')
       expect(statValue('Balance delay')).toBe('25.0%')
       const rows = within(screen.getByRole('table')).getAllByRole('row')
       expect(rows).toHaveLength(5)
@@ -192,7 +192,7 @@ describe('CalculatorsPage', () => {
       await setField(user, 'Task 4 time', '70')
       expect(screen.getByRole('alert')).toHaveTextContent(/Torque cover is longer than takt/)
       expect(statValue('Stations')).toBe('5') // 55 | 20 | 70 | 15 | 50
-      expect(statValue('Balance efficiency')).toBe('60.0%') // 210 ÷ (5 × 70)
+      expect(statValue('Balance efficiency (vs. bottleneck)')).toBe('60.0%') // 210 ÷ (5 × 70)
       expect(screen.getByText('Over takt')).toBeInTheDocument()
     })
 
@@ -202,10 +202,20 @@ describe('CalculatorsPage', () => {
       await openTab(user, 'Line balancing')
       await setField(user, 'Line takt time', '0')
       expect(screen.getByRole('alert')).toHaveTextContent(/takt time must be greater than 0/i)
-      expect(statValue('Balance efficiency')).toBe('—')
+      expect(statValue('Balance efficiency (vs. bottleneck)')).toBe('—')
       await user.click(screen.getByRole('button', { name: 'Use takt from Takt tab' }))
       expect(screen.getByLabelText('Line takt time')).toHaveValue(60)
       expect(statValue('Stations')).toBe('4')
+    })
+
+    it('labels efficiency vs. bottleneck and shows efficiency vs. takt', async () => {
+      const user = userEvent.setup()
+      render(<CalculatorsPage />)
+      await openTab(user, 'Line balancing')
+      await setField(user, 'Line takt time', '120')
+      // 115 | 65 → Σ 180; vs. bottleneck 180 ÷ (2 × 115); vs. takt 180 ÷ (2 × 120)
+      expect(statValue('Balance efficiency (vs. bottleneck)')).toBe('78.3%')
+      expect(statValue('Efficiency vs. takt')).toBe('75.0%')
     })
 
     it('handles an empty task list', async () => {
@@ -217,7 +227,7 @@ describe('CalculatorsPage', () => {
       await user.click(screen.getByRole('button', { name: 'Add task' }))
       await setField(user, 'Task 1 time', '45')
       expect(statValue('Stations')).toBe('1')
-      expect(statValue('Balance efficiency')).toBe('100.0%')
+      expect(statValue('Balance efficiency (vs. bottleneck)')).toBe('100.0%')
     })
   })
 
@@ -274,5 +284,69 @@ describe('CalculatorsPage', () => {
 
     render(<CalculatorsPage />)
     expect(screen.getByLabelText('Dim 4 name')).toHaveValue('Shim')
+  })
+
+  describe('corrupt saved state (regression)', () => {
+    const seed = (key: string, value: unknown) => localStorage.setItem(`mew:calculators.${key}`, JSON.stringify(value))
+
+    it('renders the stack-up tab with null / partial / non-array rows', async () => {
+      for (const stored of [{ rows: [null], lsl: '', usl: '' }, { rows: [{ id: 'a', nominal: '1', plus: '0', minus: '0', direction: '1' }] }, { rows: { a: 1 } }, { rows: [{ id: 'x', name: 5, nominal: {}, plus: null }, 'junk'] }]) {
+        localStorage.clear()
+        seed('tab', 'stack')
+        seed('stack', stored)
+        const user = userEvent.setup()
+        const view = render(<CalculatorsPage />)
+        expect(screen.getByRole('tab', { name: 'Tolerance stack-up' })).toHaveAttribute('aria-selected', 'true')
+        expect(screen.getByRole('heading', { name: 'Stack results' })).toBeInTheDocument()
+        // The page stays usable: a dimension can still be added and edited.
+        await user.click(screen.getByRole('button', { name: 'Add dimension' }))
+        view.unmount()
+      }
+    })
+
+    it('a row missing its name renders and computes', async () => {
+      seed('stack', { rows: [{ id: 'a', nominal: '1', plus: '0.1', minus: '0.1', direction: '1' }] })
+      const user = userEvent.setup()
+      render(<CalculatorsPage />)
+      await openTab(user, 'Tolerance stack-up')
+      expect(screen.getByLabelText('Dim 1 name')).toHaveValue('')
+      expect(statValue('Nominal gap')).toBe('1')
+      await user.type(screen.getByLabelText('Dim 1 name'), 'Shim')
+      expect(screen.getByLabelText('Dim 1 name')).toHaveValue('Shim')
+    })
+
+    it('renders the line-balancing tab with null / nameless tasks', async () => {
+      for (const stored of [{ takt: '60', tasks: [{ id: 'a', time: '10' }] }, { takt: '60', tasks: [null] }, { takt: 7, tasks: 'x' }]) {
+        localStorage.clear()
+        seed('balance', stored)
+        const user = userEvent.setup()
+        const view = render(<CalculatorsPage />)
+        await openTab(user, 'Line balancing')
+        expect(screen.getByRole('heading', { name: 'Balance results' })).toBeInTheDocument()
+        view.unmount()
+      }
+      localStorage.clear()
+      seed('balance', { takt: '60', tasks: [{ id: 'a', time: '10' }] })
+      const user = userEvent.setup()
+      render(<CalculatorsPage />)
+      await openTab(user, 'Line balancing')
+      expect(statValue('Stations')).toBe('1')
+      expect(within(screen.getByRole('table')).getByText('Task 1')).toBeInTheDocument()
+    })
+
+    it('falls back to defaults for wrong-typed takt, OEE, units and tab', async () => {
+      seed('tab', { bogus: true })
+      seed('takt', { shiftMinutes: { x: 1 }, breakMinutes: null })
+      seed('oee', ['not', 'an', 'object'])
+      seed('units', { category: [], value: {}, from: false })
+      const user = userEvent.setup()
+      render(<CalculatorsPage />)
+      expect(screen.getByRole('tab', { name: 'Takt & line rate' })).toHaveAttribute('aria-selected', 'true')
+      expect(statValue('Takt time')).toBe('60s/unit')
+      await openTab(user, 'OEE')
+      expect(statValue('OEE')).not.toBe('—')
+      await openTab(user, 'Unit conversion')
+      expect(screen.getByTestId('conv-mm')).toHaveTextContent('25.4')
+    })
   })
 })

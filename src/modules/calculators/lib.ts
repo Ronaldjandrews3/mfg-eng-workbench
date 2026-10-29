@@ -20,15 +20,24 @@ function fail(error: string): { ok: false; error: string } {
 }
 const isNum = (n: number) => Number.isFinite(n)
 
-/** Parse a user-entered value. Blank, non-numeric or non-finite input → NaN. */
+/** Plain decimal or scientific notation only — no hex/octal/binary literals, no "Infinity". */
+const DECIMAL = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/
+
+/**
+ * Parse a user-entered value. Blank, whitespace-only, non-decimal (e.g. "0x10", "0b1", "Infinity")
+ * or non-finite input → NaN.
+ */
 export function parseNum(input: string | number | null | undefined): number {
   if (typeof input === 'number') return Number.isFinite(input) ? input : NaN
-  if (input === null || input === undefined) return NaN
-  const s = String(input).trim()
-  if (s === '') return NaN
+  if (typeof input !== 'string') return NaN
+  const s = input.trim()
+  if (!DECIMAL.test(s)) return NaN
   const n = Number(s)
   return Number.isFinite(n) ? n : NaN
 }
+
+/** Display label for a possibly missing name (persisted rows may lack one). */
+const labelOf = (name: unknown, fallback: string) => (typeof name === 'string' ? name.trim() : '') || fallback
 
 /** Round to `digits` significant figures (for display of conversions). Non-finite → NaN. */
 export function sig(n: number, digits = 6): number {
@@ -223,7 +232,7 @@ export function stackUp(dims: StackDim[], limits: SpecLimits = {}): Calc<StackRe
   if (dims.length === 0) return fail('Add at least one dimension to the stack.')
   for (let i = 0; i < dims.length; i++) {
     const d = dims[i]
-    const label = d.name.trim() || `row ${i + 1}`
+    const label = labelOf(d.name, `row ${i + 1}`)
     if (!isNum(d.nominal)) return fail(`Enter a nominal for ${label}.`)
     if (!isNum(d.plus) || d.plus < 0) return fail(`Plus tolerance for ${label} must be a number ≥ 0.`)
     if (!isNum(d.minus) || d.minus < 0) return fail(`Minus tolerance for ${label} must be a number ≥ 0 (enter the magnitude).`)
@@ -253,7 +262,7 @@ export function stackUp(dims: StackDim[], limits: SpecLimits = {}): Calc<StackRe
   const rssMin = mean - rss
   const rssMax = mean + rss
   const contributions = dims.map((d, i) => ({
-    name: d.name,
+    name: typeof d.name === 'string' ? d.name : '',
     halfTol: halves[i],
     varianceShare: sumSq > 0 ? (halves[i] * halves[i]) / sumSq : 0,
   }))
@@ -295,10 +304,12 @@ export interface BalanceResult {
   stations: BalanceStation[]
   totalWork: number
   maxStationTime: number
-  /** Σ task / (stations × max station time). */
+  /** Balance efficiency vs. the bottleneck: Σ task / (stations × max station time). */
   efficiency: number
   /** 1 − efficiency. */
   balanceDelay: number
+  /** Efficiency vs. takt (line utilisation): Σ task / (stations × takt). Can exceed 1 when stations are overloaded. */
+  efficiencyVsTakt: number
   /** ⌈Σ task / takt⌉. */
   theoreticalMinStations: number
   /** 0-based indexes of tasks whose time alone exceeds takt. */
@@ -315,7 +326,7 @@ export function balanceLine(tasks: BalanceTask[], taktSec: number): Calc<Balance
   if (tasks.length === 0) return fail('Add at least one task.')
   for (let i = 0; i < tasks.length; i++) {
     const t = tasks[i]
-    if (!isNum(t.time) || t.time <= 0) return fail(`Time for ${t.name.trim() || `task ${i + 1}`} must be greater than 0 s.`)
+    if (!isNum(t.time) || t.time <= 0) return fail(`Time for ${labelOf(t.name, `task ${i + 1}`)} must be greater than 0 s.`)
   }
 
   const stations: BalanceStation[] = []
@@ -327,7 +338,7 @@ export function balanceLine(tasks: BalanceTask[], taktSec: number): Calc<Balance
       current = { index: stations.length + 1, tasks: [], load: 0, idle: 0, overloaded: false }
       stations.push(current)
     }
-    current.tasks.push({ name: t.name, time: t.time, taskIndex: i })
+    current.tasks.push({ name: typeof t.name === 'string' ? t.name : '', time: t.time, taskIndex: i })
     current.load += t.time
   })
   for (const s of stations) {
@@ -336,7 +347,8 @@ export function balanceLine(tasks: BalanceTask[], taktSec: number): Calc<Balance
   }
 
   const totalWork = tasks.reduce((sum, t) => sum + t.time, 0)
-  const maxStationTime = Math.max(...stations.map((s) => s.load))
+  let maxStationTime = 0
+  for (const s of stations) if (s.load > maxStationTime) maxStationTime = s.load
   const efficiency = totalWork / (stations.length * maxStationTime)
   return ok({
     stations,
@@ -344,6 +356,7 @@ export function balanceLine(tasks: BalanceTask[], taktSec: number): Calc<Balance
     maxStationTime,
     efficiency,
     balanceDelay: 1 - efficiency,
+    efficiencyVsTakt: totalWork / (stations.length * taktSec),
     theoreticalMinStations: safeCeil(totalWork / taktSec),
     overTaktTasks,
   })

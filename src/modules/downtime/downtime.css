@@ -1,0 +1,19 @@
+/* Downtime module styles. Shared tokens and base components live in src/index.css. */
+
+/* Filters / OEE entry: align by the top of each field so a hint under one input cannot push its neighbours
+   out of line; buttons get an invisible label-height spacer so they line up with the inputs. */
+.dt-form-grid { align-items: start; }
+.dt-form-grid input,
+.dt-form-grid select { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; }
+.dt-label-spacer { display: block; font-size: 0.82rem; font-weight: 600; visibility: hidden; }
+
+/* Wide event table scrolls inside its .table-wrap on phones instead of crushing columns. */
+.dt-events-table { min-width: 760px; }
+
+/* Row actions (Edit / Delete) sit on the text line, not below it. */
+.dt-oee-history td,
+.dt-events-table td { vertical-align: middle; }
+.dt-row-actions { white-space: nowrap; }
+.dt-row-actions .btn { padding-top: 2px; padding-bottom: 2px; }
+.dt-events-table td:nth-child(3),
+.dt-events-table td:nth-child(4) { white-space: nowrap; }

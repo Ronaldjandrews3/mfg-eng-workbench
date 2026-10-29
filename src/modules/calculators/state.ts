@@ -95,10 +95,73 @@ export interface UnitsState {
 }
 export const DEFAULT_UNITS: UnitsState = { category: 'length', value: '1', from: 'in' }
 
-/** Merge a possibly stale/partial stored object over defaults so old shapes never crash the UI. */
+const isRecord = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v)
+
+/** A persisted text field: strings pass through, finite numbers are stringified, anything else → fallback. */
+function text(v: unknown, fallback: string): string {
+  if (typeof v === 'string') return v
+  if (typeof v === 'number' && Number.isFinite(v)) return String(v)
+  return fallback
+}
+
+/**
+ * Merge a possibly stale/partial/corrupt stored object over defaults so old shapes never crash the UI.
+ * Only keys present in `defaults` are kept; a value whose type differs from the default's falls back to
+ * the default (a finite number where a string is expected is stringified).
+ */
 export function withDefaults<T extends object>(stored: unknown, defaults: T): T {
-  if (stored === null || typeof stored !== 'object' || Array.isArray(stored)) return defaults
-  return { ...defaults, ...(stored as Partial<T>) }
+  if (!isRecord(stored)) return defaults
+  const out: Record<string, unknown> = { ...(defaults as Record<string, unknown>) }
+  for (const [k, def] of Object.entries(defaults as Record<string, unknown>)) {
+    const v = stored[k]
+    if (typeof def === 'string') out[k] = text(v, def)
+    else if (Array.isArray(def)) out[k] = Array.isArray(v) ? v : def
+    else if (def !== null && typeof def === 'object') out[k] = isRecord(v) ? v : def
+    else if (typeof v === typeof def) out[k] = v
+  }
+  return out as unknown as T
+}
+
+/** Give each row a usable, unique id (missing/duplicate ids would break React keys and per-row edits). */
+function uniqueId(v: unknown, index: number, seen: Set<string>, prefix: string): string {
+  let id = typeof v === 'string' && v !== '' ? v : `${prefix}${index + 1}`
+  while (seen.has(id)) id = `${id}-${index + 1}`
+  seen.add(id)
+  return id
+}
+
+/** Stored stack-up state → always-valid StackState. Non-object rows are dropped; missing fields get defaults. */
+export function sanitizeStack(stored: unknown): StackState {
+  if (!isRecord(stored)) return DEFAULT_STACK
+  const seen = new Set<string>()
+  const rows: StackRow[] = Array.isArray(stored.rows)
+    ? stored.rows.filter(isRecord).map((r, i) => ({
+        id: uniqueId(r.id, i, seen, 'row-'),
+        name: text(r.name, ''),
+        nominal: text(r.nominal, ''),
+        plus: text(r.plus, '0'),
+        minus: text(r.minus, '0'),
+        direction: r.direction === '-1' || r.direction === -1 ? '-1' : '1',
+      }))
+    : DEFAULT_STACK.rows
+  return { rows, lsl: text(stored.lsl, DEFAULT_STACK.lsl), usl: text(stored.usl, DEFAULT_STACK.usl) }
+}
+
+/** Stored line-balance state → always-valid BalanceState. Non-object tasks are dropped; missing fields get defaults. */
+export function sanitizeBalance(stored: unknown): BalanceState {
+  if (!isRecord(stored)) return DEFAULT_BALANCE
+  const seen = new Set<string>()
+  const tasks: TaskRow[] = Array.isArray(stored.tasks)
+    ? stored.tasks.filter(isRecord).map((t, i) => ({ id: uniqueId(t.id, i, seen, 'task-'), name: text(t.name, ''), time: text(t.time, '') }))
+    : DEFAULT_BALANCE.tasks
+  return { takt: text(stored.takt, DEFAULT_BALANCE.takt), tasks }
+}
+
+export const TAB_IDS: readonly TabId[] = ['takt', 'oee', 'stack', 'balance', 'units']
+
+/** Stored active tab → a known tab id (anything else → 'takt'). */
+export function sanitizeTab(stored: unknown): TabId {
+  return TAB_IDS.find((t) => t === stored) ?? 'takt'
 }
 
 export function taktInputFromState(s: TaktState): TaktInput {

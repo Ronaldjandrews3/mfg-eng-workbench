@@ -25,7 +25,7 @@ function CapabilityPanel({ cap, unit, digits }: { cap: Capability; unit: string;
   const verdict = tone === 'good' ? 'Capable (Cpk ≥ 1.33)' : tone === 'warn' ? 'Marginal (1.00 ≤ Cpk < 1.33)' : tone === 'bad' ? 'Not capable (Cpk < 1.00)' : 'Cpk not available'
   return (
     <Card title="Capability" actions={<Badge tone={tone}>{verdict}</Badge>}>
-      <div className="grid grid-4">
+      <div className="grid spc-stat-grid">
         <Stat label="Cpk" value={fmtIndex(cap.cpk)} tone={tone} hint={`CPL ${fmtIndex(cap.cpl)} · CPU ${fmtIndex(cap.cpu)}`} />
         <Stat label="Cp" value={fmtIndex(cap.cp)} hint={cap.cp === null ? 'Needs both LSL and USL' : 'Within σ'} />
         <Stat label="Ppk" value={fmtIndex(cap.ppk)} tone={cpkTone(cap.ppk)} hint={`PPL ${fmtIndex(cap.ppl)} · PPU ${fmtIndex(cap.ppu)}`} />

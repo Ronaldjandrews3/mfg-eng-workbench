@@ -1,9 +1,27 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { Badge, Button, Card, EmptyState, Field } from '../../components/ui'
 import { uid } from '../../lib/storage'
 import FishboneDiagram from './FishboneDiagram'
 import { CATEGORIES, KEYS, addCause, causesByCategory, removeCause, sanitizeFishbones, todayIso, toggleLikely, type CategoryId, type Fishbone } from './logic'
+import { useOverflowX } from './useOverflowX'
 import { useSanitizedList } from './useStore'
+
+/** Horizontal scroll box for the diagram: keeps it at a legible size on narrow screens and says so when it overflows. */
+function DiagramScroller({ children }: { children: ReactNode }) {
+  const [ref, overflows] = useOverflowX<HTMLDivElement>()
+  return (
+    <>
+      {overflows && (
+        <p className="muted q-small q-scroll-hint" aria-hidden="true">
+          Scroll sideways to see the whole diagram →
+        </p>
+      )}
+      <div ref={ref} className="q-fishbone-wrap" tabIndex={overflows ? 0 : undefined} role="group" aria-label="Fishbone diagram">
+        {children}
+      </div>
+    </>
+  )
+}
 
 const EMPTY_INPUTS = Object.fromEntries(CATEGORIES.map((c) => [c.id, ''])) as Record<CategoryId, string>
 
@@ -57,9 +75,9 @@ export default function FishboneTab() {
       </Card>
 
       {list.length > 0 && (
-        <div className="row" role="group" aria-label="Saved diagrams">
+        <div className="row q-saved" role="group" aria-label="Saved diagrams">
           {list.map((f) => (
-            <Button key={f.id} variant={f.id === selectedId ? 'primary' : 'secondary'} onClick={() => setSelectedId(f.id)} aria-pressed={f.id === selectedId}>
+            <Button key={f.id} variant={f.id === selectedId ? 'primary' : 'secondary'} onClick={() => setSelectedId(f.id)} aria-pressed={f.id === selectedId} title={f.effect || 'Untitled'}>
               {f.effect || 'Untitled'} ({f.causes.length})
             </Button>
           ))}
@@ -71,9 +89,9 @@ export default function FishboneTab() {
       ) : (
         <>
           <Card title={`Effect: ${selected.effect}`} actions={<Button variant="danger" onClick={remove}>Delete diagram</Button>}>
-            <div className="q-fishbone-wrap">
+            <DiagramScroller>
               <FishboneDiagram fishbone={selected} />
-            </div>
+            </DiagramScroller>
           </Card>
           <div className="grid grid-3">
             {CATEGORIES.map((cat) => (
@@ -92,7 +110,7 @@ export default function FishboneTab() {
                             <label className="q-check">
                               <input type="checkbox" checked={c.likely} onChange={() => patch((f) => toggleLikely(f, c.id))} />
                               Likely
-                              <span className="q-sr-only"> root cause: {c.text}</span>
+                              <span className="sr-only"> root cause: {c.text}</span>
                             </label>
                             <Button variant="ghost" onClick={() => patch((f) => removeCause(f, c.id))} aria-label={`Remove cause ${c.text}`}>
                               ✕
