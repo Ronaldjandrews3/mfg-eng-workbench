@@ -1,74 +1,133 @@
-# Engineering Workbench
+# Manufacturing Engineering Workbench
 
-A browser-based toolkit for manufacturing engineers' day-to-day work: downtime and OEE tracking, SPC and process capability, PFMEA and root-cause analysis, engineering change control, shift handovers and the shop-floor calculators you reach for every day.
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-mfg--eng--workbench.vercel.app-0f766e?style=flat-square&logo=vercel)](https://mfg-eng-workbench.vercel.app)
+[![React 19](https://img.shields.io/badge/React-19-149eca?style=flat-square&logo=react)](https://react.dev)
+[![TypeScript 5.8](https://img.shields.io/badge/TypeScript-5.8-3178c6?style=flat-square&logo=typescript)](https://www.typescriptlang.org)
+[![Unit Tests](https://img.shields.io/badge/Vitest-372%20passed-16a34a?style=flat-square&logo=vitest)](#verification--testing)
+[![E2E Tests](https://img.shields.io/badge/Playwright-42%20journeys%20×%202%20viewports-2d4552?style=flat-square&logo=playwright)](#verification--testing)
+[![Offline First](https://img.shields.io/badge/Mode-100%25%20Client--Side%20%2F%20Zero%20API%20Keys-475569?style=flat-square)](#instant-offline-demo-mode)
 
-It is a static single-page app (React + TypeScript + Vite). There is no server and no account: everything you enter is stored in your browser's `localStorage`, and every table can be exported to CSV.
+A zero-backend, shop-floor-ready web workbench built for manufacturing, quality, and controls engineers. Replaces fragmented Excel calculators, stale PFMEA spreadsheets, and manual OEE/SPC scripts with one audited TypeScript toolkit that runs locally in any browser with **zero server setup and zero API keys**.
 
-## Modules
+**Live Demo:** [https://mfg-eng-workbench.vercel.app](https://mfg-eng-workbench.vercel.app)
 
-| Module | What it does |
-| --- | --- |
-| **Dashboard** | Headline numbers from every module on one page. |
-| **Downtime & OEE** | Downtime event log with filters, Pareto of losses (by category or machine) with the 80% vital few, MTBF / MTTR / availability per machine, daily downtime trend, and a per-shift OEE log with trend. |
-| **SPC & Capability** | Named datasets with spec limits; X̄-R (n = 2–10) or I-MR (n = 1) control charts; Western Electric run rules; Cp, Cpk, Pp, Ppk and estimated PPM; histogram against spec limits. |
-| **PFMEA & Root Cause** | PFMEA worksheet with RPN and AIAG-VDA (2019) Action Priority, before/after re-rating; 5 Whys; fishbone (Ishikawa, 6M) diagrams; 8D reports with progress tracking. |
-| **Changes & Handover** | Engineering change notices with an enforced approval workflow and audit history; structured shift handover with carry-over of open issues; action-item tracker with overdue flags. |
-| **Calculators** | Takt time and staffing, OEE, tolerance stack-up (worst case and RSS), line balancing, and unit conversions (length, torque, pressure, temperature, force, Ra). |
+---
 
-## Getting started
+## Engineering Problem Solved
 
-Requires Node.js 20 or newer.
+Manufacturing engineers lose hours every week bouncing between disconnected spreadsheets for process capability (`Cpk`/`Ppk`), Pareto downtime analysis, AIAG-VDA PFMEA scoring, 8D containment tracking, engineering change workflows, and takt/line-balance calculations—often with silent formula errors, inconsistent control-chart constants, or broken state on shared plant PCs.
 
-```bash
-npm install
-npm run dev
+**Manufacturing Engineering Workbench** consolidates these five core engineering workflows into a single statically deployable React + TypeScript application where:
+- Every statistical formula, state machine, and standard lookup table lives in **pure, side-effect-free TypeScript** verified against hand-calculated engineering benchmarks.
+- All persistence uses defensive `localStorage` sanitizers (`mew:*`) behind per-module React error boundaries—corrupt browser data can never crash the app.
+- Preloaded synthetic manufacturing datasets render live charts, capability indices, Pareto curves, PFMEA risk rankings, and ECN audit trails immediately on first open.
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    UI["React 19 + HashRouter Shell"] --> Dash["Dashboard (Live Module Tiles)"]
+    UI --> EB["Per-Module ErrorBoundary + Safe Reset"]
+    EB --> Lazy["Lazy-Loaded Engineering Modules"]
+
+    subgraph Modules["Lazy-Loaded Feature Modules"]
+        DT["Downtime & OEE (Pareto, MTBF/MTTR)"]
+        SPC["SPC & Capability (X-bar/R, I-MR, Cp/Cpk)"]
+        QA["PFMEA & Root Cause (AIAG-VDA, 5 Whys, 6M, 8D)"]
+        CHG["Changes & Handover (ECN State Machine)"]
+        CALC["Calculators (Takt, OEE, Stack-Up, Line Balance)"]
+    end
+
+    Lazy --> Modules
+    Modules --> Logic["Pure Domain Logic (Zero React/DOM)"]
+    Logic --> Store["Sanitized localStorage (mew:*)"]
+    Logic --> CSV["CSV Export Engine"]
 ```
 
-Then open the URL Vite prints (usually http://localhost:5173).
+---
 
-## Scripts
+## Verified Engineering Capabilities
+
+| Module | Engineering Capabilities | Preloaded Demo Dataset |
+| --- | --- | --- |
+| **Dashboard** | Live roll-up tiles across all 5 modules read safely from persisted/seeded state without side effects. | Aggregates all seeded modules immediately on load. |
+| **SPC & Capability** | ASTM STP 15D / Montgomery control-chart constants (`n = 1..10`); **X̄-R** (`n = 2–10`) & **I-MR** (`n = 1`) charts; Western Electric run rules; **Cp, Cpk, Pp, Ppk** (two-sided & one-sided specs) and estimated/observed PPM; histogram with scaled normal overlay; ambiguous comma/thousands warnings. | **2 datasets:** `OP20 shaft` (125 pts, 25×5 subgroups, `Cp = 1.66`, `Cpk = 1.47`, late shift) and `Cover bolt torque` (30 individuals, I-MR, one-sided LSL, `Cpk = 1.13`). |
+| **Downtime & OEE** | Event log with category/machine filters; overlapping-stoppage merging; **80% vital-few Pareto** chart; per-machine **MTBF, MTTR & Availability**; daily downtime trend; shift OEE log with clamped >100% performance flagging. | **15 stoppages** across the trailing 13 days + **6 shift OEE records** (`Line 1`, 480-min shifts). |
+| **PFMEA & Root Cause** | PFMEA worksheet with **RPN** and full **AIAG-VDA (2019) Action Priority** (`H`/`M`/`L`) lookup + before/after re-rating; **5 Whys** with completion gates; interactive **6M Fishbone (Ishikawa)** SVG diagram; **8D (D0–D8)** tracker with IS/IS NOT and close validation. | **4 seeded PFMEA failure modes** (`OP20` press-fit, `OP30` MIG weld, `OP40` bolt torque, `OP50` leak test). |
+| **Changes & Handover** | **ECN workflow** (`Draft → Submitted → Under review → Approved/Rejected → Implemented → Closed`) with enforced legal transitions, required rejection rationale, and audit log; **Shift Handover** with line-matched open-issue carry-over; overdue-flagged **Action Tracker**. | **3 seeded ECNs** (`BRK-2210`, `FIX-0451`, `HSG-7730/7731`) in Draft, Under review, and Approved states. |
+| **Shop-Floor Calculators** | **Takt Time & Line Staffing** (daily capacity vs. demand); **OEE** breakdown; **Tolerance Stack-Up** (Worst Case & RSS); **Line Balancing** (sequential fill vs. takt, bottleneck & takt efficiency); **Unit Converter** (length, torque, pressure, temperature, force, Ra). | Pre-populated working engineering inputs ready to adjust live. |
+
+---
+
+## Quick Start (3 Steps)
+
+Requires **Node.js 20+**.
+
+```bash
+git clone https://github.com/Ronaldjandrews3/mfg-eng-workbench.git
+cd mfg-eng-workbench
+npm install && npm run dev
+```
+
+Open the local URL printed by Vite (default `http://localhost:5173`).
+
+---
+
+## Instant Offline Demo Mode
+
+No accounts, databases, or `.env` files are required:
+
+1. **Dashboard (`/`)** — Opens immediately with populated KPI tiles computed from the shipped manufacturing datasets.
+2. **SPC & Capability (`/#/spc`)** — Inspect the preloaded `OP20 shaft` X̄-R chart (`Cpk = 1.47`), switch to `Cover bolt torque` to inspect one-sided I-MR analysis (`Cpk = 1.13`), or paste raw measurements directly from Excel/Minitab.
+3. **Downtime & OEE (`/#/downtime`)** — Review the 15 seeded stoppages, toggle Pareto grouping (Category vs. Machine), inspect MTBF/MTTR, or click **Clear demo data** to start logging a real line.
+4. **PFMEA & Root Cause (`/#/quality`)** — Edit/re-rate seeded PFMEA failure modes to watch AIAG-VDA Action Priority update live, then switch to **5 Whys**, **Fishbone**, or **8D Reports**.
+5. **Changes & Handover (`/#/changes`)** — Advance seeded ECNs through their legal approval states, create a shift handover, and export any register to CSV.
+
+All edits stay strictly in your browser (`localStorage` keys prefixed `mew:`).
+
+---
+
+## Verification & Testing
+
+- **372 Vitest unit & component tests** across **17 test files** (`npm test`) — hand-verified statistical formulas, edge cases (zero durations, one-sided specs, asymmetric tolerances, overlapping downtime intervals, timezone-safe dates, corrupt `localStorage` recovery), and an exhaustive **1,000-cell AIAG-VDA Action Priority cross-check** (`10 × 10 × 10` S/O/D matrix).
+- **42 Playwright E2E journeys × 2 viewports** (84 total runs across Desktop Chrome and Pixel 7 mobile via `npm run e2e`) — full module workflows, CSV downloads, reload persistence, corrupt-storage recovery, horizontal-overflow checks, and zero console/page error assertions.
+- **GitHub Actions CI** (`.github/workflows/ci.yml`) runs ESLint, TypeScript project build checks, Vitest, and Playwright on every push and PR.
 
 | Command | Purpose |
 | --- | --- |
-| `npm run dev` | Start the dev server with hot reload. |
-| `npm run build` | Type-check and build the static site into `dist/`. |
-| `npm run preview` | Serve the production build locally. |
-| `npm test` | Run unit and component tests (Vitest + React Testing Library). |
-| `npm run e2e` | Run end-to-end tests in Chromium, desktop and mobile viewports (Playwright). Run `npx playwright install chromium` once first. |
-| `npm run lint` | ESLint. |
-| `npm run typecheck` | TypeScript project build check. |
+| `npm run dev` | Start Vite dev server with hot reload |
+| `npm run build` | Type-check (`tsc -b`) and build static production bundle into `dist/` |
+| `npm run preview` | Preview the production static build locally |
+| `npm test` | Run all 372 Vitest unit & component tests |
+| `npm run e2e` | Run all 42 Playwright journeys (desktop + mobile) |
+| `npm run lint` | Run ESLint across the repository |
+| `npm run typecheck` | Run strict TypeScript project checks |
 
-## Testing
+---
 
-- **Unit and component tests** (Vitest + React Testing Library, 370+ tests): every formula and workflow rule has hand-checked expectations, including edge cases such as zero times, one-sided specs, asymmetric tolerances, overlapping downtime, timezone-safe due dates, and corrupt saved data. The AIAG-VDA Action Priority table is checked across all 1,000 S/O/D combinations.
-- **End-to-end tests** (Playwright, 42 scenarios × desktop and mobile): real user journeys through every module, CSV export, persistence across reloads, recovery from corrupt `localStorage`, and a check that no page scrolls sideways.
-- **CI** (`.github/workflows/ci.yml`) runs lint, type-check, unit and end-to-end tests on every push and pull request.
+## Project Layout
 
-## Project layout
-
-```
+```text
 src/
-  App.tsx                 routes and navigation
-  components/ui.tsx       shared UI kit (cards, fields, stats, tabs, badges)
-  lib/                    storage, CSV export, number formatting
-  modules/<name>/
-    index.tsx             the module's page
-    summary.ts            tiles the module contributes to the dashboard
-    *.ts                  pure calculation / workflow logic
-    *.test.ts(x)          unit and component tests
-e2e/                      Playwright end-to-end tests
+  App.tsx                     HashRouter navigation, lazy routes, per-module ErrorBoundary
+  components/
+    ErrorBoundary.tsx         Resilient module boundary with localStorage reset option
+    ui.tsx                    Shared accessible UI kit (cards, stats, fields, tabs, badges)
+  lib/                        Defensive localStorage, CSV exporter, number formatting
+  modules/
+    dashboard/                Cross-module live KPI roll-up
+    calculators/              Takt, OEE, tolerance stack-up, line balance, unit conversions
+    spc/                      X̄-R / I-MR charts, run rules, Cp/Cpk/Pp/Ppk, histogram
+    downtime/                 Stoppage log, Pareto, MTBF/MTTR, shift OEE
+    quality/                  PFMEA (AIAG-VDA 2019), 5 Whys, 6M Fishbone SVG, 8D reports
+    changes/                  ECN approval state machine, shift handover, action items
+e2e/                          42 Playwright user journeys (desktop + mobile)
 ```
 
-Each module keeps its maths and workflow rules in plain TypeScript functions, separate from the React components, so they can be unit-tested directly.
-
-## Data and privacy
-
-All data lives in `localStorage` under keys prefixed with `mew:`. Clearing site data for the app removes it. Nothing is sent to a server. Use the CSV export buttons to back up or share records.
-
-## Deployment
-
-The build is a fully static site with relative asset paths and hash-based routing, so `dist/` can be served from any static host or sub-path. The included GitHub Actions workflow (`.github/workflows/pages.yml`) publishes it to GitHub Pages. Enable Pages for the repository first (Settings → Pages → Source: GitHub Actions; private repositories need a paid GitHub plan for Pages), then run the workflow from the Actions tab. To deploy on every push, add a `push: branches: [main]` trigger to the workflow.
+---
 
 ## Disclaimer
 
-The calculators and statistics are aids for engineering judgement, not a substitute for it. Verify results that feed safety-critical or customer-facing decisions against your organisation's approved methods.
+Calculators, control charts, and risk-priority tables are engineering decision aids and do not replace formal organizational quality procedures or safety sign-off.
