@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Button, Card, Field, PageHeader, SelectField, Stat, Tabs } from '../../components/ui'
 import { downloadCsv } from '../../lib/csv'
 import { fmt, fmtPct } from '../../lib/format'
@@ -30,11 +31,19 @@ import { ParetoPanel, ReliabilityPanel, TrendPanel } from './AnalysisPanels'
 import { EventForm } from './EventForm'
 import { EventTable } from './EventTable'
 import { OeePanel } from './OeePanel'
+import { RecoveryPanel } from './RecoveryPanel'
 import { seedEvents, seedOee } from './seed'
 import { EVENTS_KEY, OEE_KEY, SEEDED_KEY } from './summary'
 import './downtime.css'
 
-type TabId = 'log' | 'pareto' | 'trend' | 'oee'
+const VIEWS = [
+  { id: 'log', label: 'Event log' },
+  { id: 'pareto', label: 'Pareto & reliability' },
+  { id: 'recovery', label: 'Recovery planner' },
+  { id: 'trend', label: 'Daily trend' },
+  { id: 'oee', label: 'Shift OEE' },
+] as const
+type TabId = (typeof VIEWS)[number]['id']
 
 export default function DowntimePage() {
   const [now] = useState(() => new Date())
@@ -50,7 +59,18 @@ export default function DowntimePage() {
   const events = useMemo(() => sanitizeEvents(rawEvents), [rawEvents])
   const oee = useMemo(() => sanitizeOee(rawOee), [rawOee])
 
-  const [tab, setTab] = useState<TabId>('log')
+  const [params, setParams] = useSearchParams()
+  // Only the planner is linkable. Other tabs still open the event log on reload.
+  const [localTab, setLocalTab] = useState<Exclude<TabId, 'recovery'>>('log')
+  const tab = params.get('view') === 'recovery' ? 'recovery' : localTab
+  const setTab = (id: TabId) => {
+    if (id !== 'recovery') setLocalTab(id)
+    if (id !== 'recovery' && tab !== 'recovery') return
+    const next = new URLSearchParams(params)
+    if (id === 'recovery') next.set('view', 'recovery')
+    else next.delete('view')
+    setParams(next, { replace: true })
+  }
   const [from, setFrom] = useState(() => dayKey(addDays(now, -13)))
   const [to, setTo] = useState(() => dayKey(now))
   const [filters, setFilters] = useState<EventFilters>({ line: '', machine: '', category: '' })
@@ -64,7 +84,7 @@ export default function DowntimePage() {
   const paretoItems = range ? paretoBy(filtered, range, dimension) : []
   const topCategory = range ? paretoBy(filtered, range, 'category')[0] : undefined
   const reliabilityRows = range ? reliability(filtered, range, hoursPerDay) : []
-  const buckets = range ? dailyTrend(filtered, range) : []
+  const buckets = tab === 'trend' && range ? dailyTrend(filtered, range) : []
   const totalMin = range ? filtered.reduce((s, e) => s + overlapMinutes(e, range), 0) : 0
   const unplannedMin = range ? filtered.filter((e) => !e.planned).reduce((s, e) => s + overlapMinutes(e, range), 0) : 0
 
@@ -96,12 +116,43 @@ export default function DowntimePage() {
 
   const exportCsv = () => downloadCsv(`downtime-${from}_to_${to}.csv`, eventsToCsvRows(sorted))
 
+  const filterPanel = (
+    <Card
+      title="Filters"
+      actions={
+        <Button
+          variant="ghost"
+          onClick={() => {
+            setFilters({ line: '', machine: '', category: '' })
+            setFrom(dayKey(addDays(now, -13)))
+            setTo(dayKey(now))
+          }}
+        >
+          Reset filters
+        </Button>
+      }
+    >
+      <div className="form-grid dt-form-grid">
+        <Field label="From" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+        <Field label="To" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+        <SelectField label="Filter line" value={filters.line} onChange={(e) => setFilters({ ...filters, line: e.target.value, machine: '' })} options={[{ value: '', label: 'All lines' }, ...lines]} />
+        <SelectField label="Filter machine" value={filters.machine} onChange={(e) => setFilters({ ...filters, machine: e.target.value })} options={[{ value: '', label: 'All machines' }, ...machines]} />
+        <SelectField label="Filter category" value={filters.category} onChange={(e) => setFilters({ ...filters, category: e.target.value })} options={[{ value: '', label: 'All categories' }, ...CATEGORIES]} />
+      </div>
+      {!range && (
+        <div className="callout bad" role="alert" style={{ marginTop: 12 }}>
+          Choose a valid date range (To must be on or after From).
+        </div>
+      )}
+    </Card>
+  )
+
   return (
     <div className="stack">
       <PageHeader
         title="Downtime & OEE"
-        subtitle="Log stoppages, find the vital few losses, and track MTBF, MTTR and shift OEE."
-        actions={
+        subtitle={tab === 'recovery' ? 'Test how shorter stops could affect lost production time.' : 'Log stoppages, find the vital few losses, and track MTBF, MTTR and shift OEE.'}
+        actions={tab !== 'recovery' && (
           <>
             <Button onClick={exportCsv} disabled={sorted.length === 0}>
               Export CSV
@@ -112,56 +163,29 @@ export default function DowntimePage() {
               </Button>
             )}
           </>
-        }
-      />
-
-      <Card
-        title="Filters"
-        actions={
-          <Button
-            variant="ghost"
-            onClick={() => {
-              setFilters({ line: '', machine: '', category: '' })
-              setFrom(dayKey(addDays(now, -13)))
-              setTo(dayKey(now))
-            }}
-          >
-            Reset filters
-          </Button>
-        }
-      >
-        <div className="form-grid dt-form-grid">
-          <Field label="From" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
-          <Field label="To" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
-          <SelectField label="Filter line" value={filters.line} onChange={(e) => setFilters({ ...filters, line: e.target.value, machine: '' })} options={[{ value: '', label: 'All lines' }, ...lines]} />
-          <SelectField label="Filter machine" value={filters.machine} onChange={(e) => setFilters({ ...filters, machine: e.target.value })} options={[{ value: '', label: 'All machines' }, ...machines]} />
-          <SelectField label="Filter category" value={filters.category} onChange={(e) => setFilters({ ...filters, category: e.target.value })} options={[{ value: '', label: 'All categories' }, ...CATEGORIES]} />
-        </div>
-        {!range && (
-          <div className="callout bad" role="alert" style={{ marginTop: 12 }}>
-            Choose a valid date range (To must be on or after From).
-          </div>
         )}
-      </Card>
-
-      <div className="grid grid-4">
-        <Stat label="Downtime in range" value={fmt(totalMin, 0)} unit="min" hint={`${fmt(totalMin / 60, 1)} h`} />
-        <Stat label="Unplanned" value={fmt(unplannedMin, 0)} unit="min" tone={unplannedMin > 0 ? 'bad' : 'good'} hint={totalMin > 0 ? `${fmtPct(unplannedMin / totalMin, 0)} of downtime` : undefined} />
-        <Stat label="Events" value={filtered.length} hint={`${filtered.filter((e) => !e.planned).length} unplanned`} />
-        <Stat label="Top loss" value={topCategory?.key ?? '—'} tone={topCategory ? 'warn' : 'neutral'} hint={topCategory ? `${fmt(topCategory.minutes, 0)} min` : undefined} />
-      </div>
-
-      <Tabs
-        label="Downtime views"
-        active={tab}
-        onChange={setTab}
-        tabs={[
-          { id: 'log', label: 'Event log' },
-          { id: 'pareto', label: 'Pareto & reliability' },
-          { id: 'trend', label: 'Daily trend' },
-          { id: 'oee', label: 'Shift OEE' },
-        ]}
       />
+
+      <Tabs label="Downtime views" active={tab} onChange={setTab} tabs={VIEWS} />
+
+      {tab === 'recovery' ? (
+        <RecoveryPanel events={events} range={range} filters={filters}>
+          <details className="dt-scope">
+            <summary>Filters · {range ? `${from} to ${to}` : 'Invalid date range'} · {[filters.line || 'All lines', filters.machine, filters.category].filter(Boolean).join(' · ')}</summary>
+            {filterPanel}
+          </details>
+        </RecoveryPanel>
+      ) : (
+        <>
+          {filterPanel}
+          <div className="grid grid-4">
+            <Stat label="Downtime in range" value={fmt(totalMin, 0)} unit="min" hint={`${fmt(totalMin / 60, 1)} h`} />
+            <Stat label="Unplanned" value={fmt(unplannedMin, 0)} unit="min" tone={unplannedMin > 0 ? 'bad' : 'good'} hint={totalMin > 0 ? `${fmtPct(unplannedMin / totalMin, 0)} of downtime` : undefined} />
+            <Stat label="Events" value={filtered.length} hint={`${filtered.filter((e) => !e.planned).length} unplanned`} />
+            <Stat label="Top loss" value={topCategory?.key ?? '—'} tone={topCategory ? 'warn' : 'neutral'} hint={topCategory ? `${fmt(topCategory.minutes, 0)} min` : undefined} />
+          </div>
+        </>
+      )}
 
       {tab === 'log' && (
         <>

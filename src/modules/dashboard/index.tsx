@@ -34,6 +34,7 @@ export default function DashboardPage() {
             <Card key={s.path} title={s.title} actions={<Link to={s.path}>Open →</Link>}>
               <p className="muted" style={{ marginTop: 0 }}>
                 {s.blurb}
+                {s.path === '/downtime' && <> <Link to="/downtime?view=recovery">Try the recovery planner</Link></>}
               </p>
               {tiles.length > 0 && (
                 <div className="grid grid-3">
