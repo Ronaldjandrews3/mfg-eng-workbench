@@ -2,6 +2,7 @@ import { Suspense, lazy, useState } from 'react'
 import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Button } from './components/ui'
 import { ErrorBoundary } from './components/ErrorBoundary'
+import { RaMark } from './identity/RaMark'
 import DashboardPage from './modules/dashboard'
 
 // Module pages load on demand so the first paint only ships the dashboard.
@@ -26,26 +27,27 @@ export default function App() {
 
   return (
     <div className="app">
-      <aside className="sidebar">
-        <div className="brand">
-          <span className="row">
-            <span className="brand-mark" aria-hidden>
-              EW
-            </span>
-            Engineering Workbench
-          </span>
-          <Button variant="ghost" className="menu-toggle" aria-expanded={menuOpen} aria-controls="main-nav" onClick={() => setMenuOpen((o) => !o)}>
-            Menu
-          </Button>
+      <header className="masthead">
+        <div className="masthead-inner">
+          <div className="brand">
+            <RaMark />
+            <span className="brand-name">Engineering Workbench</span>
+            <Button variant="ghost" className="menu-toggle" aria-expanded={menuOpen} aria-controls="main-nav" onClick={() => setMenuOpen((o) => !o)}>
+              Menu
+              <svg viewBox="0 0 16 16" aria-hidden="true" width="16" height="16">
+                <path d={menuOpen ? 'M3 3l10 10M3 13L13 3' : 'M1 5h14M1 11h14'} stroke="currentColor" strokeWidth="1.6" />
+              </svg>
+            </Button>
+          </div>
+          <nav id="main-nav" className={menuOpen ? 'nav open' : 'nav'} aria-label="Main">
+            {NAV.map((n) => (
+              <NavLink key={n.path} to={n.path} end={n.path === '/'} onClick={() => setMenuOpen(false)}>
+                {n.label}
+              </NavLink>
+            ))}
+          </nav>
         </div>
-        <nav id="main-nav" className={menuOpen ? 'nav open' : 'nav'} aria-label="Main">
-          {NAV.map((n) => (
-            <NavLink key={n.path} to={n.path} end={n.path === '/'} onClick={() => setMenuOpen(false)}>
-              {n.label}
-            </NavLink>
-          ))}
-        </nav>
-      </aside>
+      </header>
       <main className="main" key={location.pathname}>
         <Suspense fallback={<p className="muted">Loading…</p>}>
           <Routes>

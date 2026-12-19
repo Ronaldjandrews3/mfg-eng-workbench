@@ -14,6 +14,10 @@ test('dashboard loads with no console errors', async ({ page }) => {
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
   await page.goto('/')
   await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible()
+  const week = page.getByRole('figure', { name: 'Daily downtime in minutes' })
+  await expect(week).toContainText('Includes demo data')
+  await expect(week.locator('time')).toHaveCount(7)
+  await expect(page.getByRole('link', { name: 'Ronald Andrews portfolio, project 07' })).toHaveAttribute('href', /#demo-mfg-eng-workbench$/)
   expect(errors).toEqual([])
 })
 

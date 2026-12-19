@@ -137,6 +137,12 @@ test('clear demo data leaves only the user’s own events, also after reload', a
   await page.reload()
   await expect(eventLog(page)).toHaveAccessibleName('Event log (1)')
   await expectStat(page, 'Downtime in range', '300', 'min')
+
+  await openRoute(page, '/', 'Dashboard')
+  const week = page.getByRole('figure', { name: 'Daily downtime in minutes' })
+  await expect(week).not.toContainText('Includes demo data')
+  await expect(week).toContainText('300')
+  await expectStat(page, 'Downtime, last 7 days', '300 min')
 })
 
 test('shift OEE entry computes A × P × Q and is saved to the history', async ({ page }) => {
