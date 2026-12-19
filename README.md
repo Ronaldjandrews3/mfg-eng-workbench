@@ -1,6 +1,6 @@
 # Manufacturing Engineering Workbench
 
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-mfg--eng--workbench.vercel.app-0f766e?style=flat-square&logo=vercel)](https://mfg-eng-workbench.vercel.app)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Engineering%20Workbench-0f766e?style=flat-square&logo=vercel)](https://ronald-andrews-automation.vercel.app/workbench/index.html)
 [![React 19](https://img.shields.io/badge/React-19-149eca?style=flat-square&logo=react)](https://react.dev)
 [![TypeScript 5.8](https://img.shields.io/badge/TypeScript-5.8-3178c6?style=flat-square&logo=typescript)](https://www.typescriptlang.org)
 [![Unit Tests](https://img.shields.io/badge/Vitest-384%20passed-16a34a?style=flat-square&logo=vitest)](#verification--testing)
@@ -9,7 +9,7 @@
 
 A zero-backend, shop-floor-ready web workbench built for manufacturing, quality, and controls engineers. Replaces fragmented Excel calculators, stale PFMEA spreadsheets, and manual OEE/SPC scripts with one audited TypeScript toolkit that runs locally in any browser with **zero server setup and zero API keys**.
 
-**Live Demo:** [https://mfg-eng-workbench.vercel.app](https://mfg-eng-workbench.vercel.app)
+**Live Demo:** [https://ronald-andrews-automation.vercel.app/workbench/index.html](https://ronald-andrews-automation.vercel.app/workbench/index.html)
 
 ---
 
