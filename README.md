@@ -3,8 +3,8 @@
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-mfg--eng--workbench.vercel.app-0f766e?style=flat-square&logo=vercel)](https://mfg-eng-workbench.vercel.app)
 [![React 19](https://img.shields.io/badge/React-19-149eca?style=flat-square&logo=react)](https://react.dev)
 [![TypeScript 5.8](https://img.shields.io/badge/TypeScript-5.8-3178c6?style=flat-square&logo=typescript)](https://www.typescriptlang.org)
-[![Unit Tests](https://img.shields.io/badge/Vitest-372%20passed-16a34a?style=flat-square&logo=vitest)](#verification--testing)
-[![E2E Tests](https://img.shields.io/badge/Playwright-42%20journeys%20×%202%20viewports-2d4552?style=flat-square&logo=playwright)](#verification--testing)
+[![Unit Tests](https://img.shields.io/badge/Vitest-384%20passed-16a34a?style=flat-square&logo=vitest)](#verification--testing)
+[![E2E Tests](https://img.shields.io/badge/Playwright-43%20journeys%20×%202%20viewports-2d4552?style=flat-square&logo=playwright)](#verification--testing)
 [![Offline First](https://img.shields.io/badge/Mode-100%25%20Client--Side%20%2F%20Zero%20API%20Keys-475569?style=flat-square)](#instant-offline-demo-mode)
 
 A zero-backend, shop-floor-ready web workbench built for manufacturing, quality, and controls engineers. Replaces fragmented Excel calculators, stale PFMEA spreadsheets, and manual OEE/SPC scripts with one audited TypeScript toolkit that runs locally in any browser with **zero server setup and zero API keys**.
@@ -54,7 +54,7 @@ flowchart LR
 | --- | --- | --- |
 | **Dashboard** | Live roll-up tiles across all 5 modules read safely from persisted/seeded state without side effects. | Aggregates all seeded modules immediately on load. |
 | **SPC & Capability** | ASTM STP 15D / Montgomery control-chart constants (`n = 1..10`); **X̄-R** (`n = 2–10`) & **I-MR** (`n = 1`) charts; Western Electric run rules; **Cp, Cpk, Pp, Ppk** (two-sided & one-sided specs) and estimated/observed PPM; histogram with scaled normal overlay; ambiguous comma/thousands warnings. | **2 datasets:** `OP20 shaft` (125 pts, 25×5 subgroups, `Cp = 1.66`, `Cpk = 1.47`, late shift) and `Cover bolt torque` (30 individuals, I-MR, one-sided LSL, `Cpk = 1.13`). |
-| **Downtime & OEE** | Event log with category/machine filters; overlapping-stoppage merging; **80% vital-few Pareto** chart; per-machine **MTBF, MTTR & Availability**; daily downtime trend; shift OEE log with clamped >100% performance flagging. | **15 stoppages** across the trailing 13 days + **6 shift OEE records** (`Line 1`, 480-min shifts). |
+| **Downtime & OEE** | Event log with category/machine filters; overlapping-stoppage merging; **80% vital-few Pareto** chart; recovery planner with overlap-aware line comparisons; per-machine **MTBF, MTTR & Availability**; daily downtime trend; shift OEE log with clamped >100% performance flagging. | **15 stoppages** across the trailing 13 days + **6 shift OEE records** (`Line 1`, 480-min shifts). |
 | **PFMEA & Root Cause** | PFMEA worksheet with **RPN** and full **AIAG-VDA (2019) Action Priority** (`H`/`M`/`L`) lookup + before/after re-rating; **5 Whys** with completion gates; interactive **6M Fishbone (Ishikawa)** SVG diagram; **8D (D0–D8)** tracker with IS/IS NOT and close validation. | **4 seeded PFMEA failure modes** (`OP20` press-fit, `OP30` MIG weld, `OP40` bolt torque, `OP50` leak test). |
 | **Changes & Handover** | **ECN workflow** (`Draft → Submitted → Under review → Approved/Rejected → Implemented → Closed`) with enforced legal transitions, required rejection rationale, and audit log; **Shift Handover** with line-matched open-issue carry-over; overdue-flagged **Action Tracker**. | **3 seeded ECNs** (`BRK-2210`, `FIX-0451`, `HSG-7730/7731`) in Draft, Under review, and Approved states. |
 | **Shop-Floor Calculators** | **Takt Time & Line Staffing** (daily capacity vs. demand); **OEE** breakdown; **Tolerance Stack-Up** (Worst Case & RSS); **Line Balancing** (sequential fill vs. takt, bottleneck & takt efficiency); **Unit Converter** (length, torque, pressure, temperature, force, Ra). | Pre-populated working engineering inputs ready to adjust live. |
@@ -87,12 +87,20 @@ No accounts, databases, or `.env` files are required:
 
 All edits stay strictly in your browser (`localStorage` keys prefixed `mew:`).
 
+### Demo a downtime improvement in one minute
+
+1. On the dashboard choose **Try the recovery planner** (`/#/downtime?view=recovery`). With a fresh demo log, a 50% cut to four mechanical stops would recover **127.5 line-minutes**, bringing downtime from 710 to 582.5 minutes. Expand **Inspect Mechanical stops** to trace the estimate.
+2. Choose **Try overlapping stops**. The press stops for 60 minutes and the welder stops for 30, with 15 minutes in common. Halving the press stop trims 30 machine minutes but frees only **15 line minutes**. Move the slider to 25% and watch the gain fall to zero.
+3. Choose **Return to logged stops** to try a different machine, category or date range. The sample works even after clearing demo data.
+
+The planner shortens each matching unplanned stop from its original end, then clips both versions to the date range. It merges simultaneous stops on each line, including planned work and stops hidden by machine or category filters. The estimate assumes any stopped machine blocks its line. It does not predict throughput or change saved events or OEE records.
+
 ---
 
 ## Verification & Testing
 
-- **372 Vitest unit & component tests** across **17 test files** (`npm test`) — hand-verified statistical formulas, edge cases (zero durations, one-sided specs, asymmetric tolerances, overlapping downtime intervals, timezone-safe dates, corrupt `localStorage` recovery), and an exhaustive **1,000-cell AIAG-VDA Action Priority cross-check** (`10 × 10 × 10` S/O/D matrix).
-- **42 Playwright E2E journeys × 2 viewports** (84 total runs across Desktop Chrome and Pixel 7 mobile via `npm run e2e`) — full module workflows, CSV downloads, reload persistence, corrupt-storage recovery, horizontal-overflow checks, and zero console/page error assertions.
+- **384 Vitest unit & component tests** across **18 test files** (`npm test`) — hand-verified statistical formulas, edge cases (zero durations, one-sided specs, asymmetric tolerances, overlapping downtime intervals, timezone-safe dates, corrupt `localStorage` recovery), and an exhaustive **1,000-cell AIAG-VDA Action Priority cross-check** (`10 × 10 × 10` S/O/D matrix).
+- **43 Playwright E2E journeys × 2 viewports** (86 total runs across Desktop Chrome and Pixel 7 mobile via `npm run e2e`) — full module workflows, CSV downloads, reload persistence, corrupt-storage recovery, horizontal-overflow checks, and zero console/page error assertions.
 - **GitHub Actions CI** (`.github/workflows/ci.yml`) runs ESLint, TypeScript project build checks, Vitest, and Playwright on every push and PR.
 
 | Command | Purpose |
@@ -100,8 +108,8 @@ All edits stay strictly in your browser (`localStorage` keys prefixed `mew:`).
 | `npm run dev` | Start Vite dev server with hot reload |
 | `npm run build` | Type-check (`tsc -b`) and build static production bundle into `dist/` |
 | `npm run preview` | Preview the production static build locally |
-| `npm test` | Run all 372 Vitest unit & component tests |
-| `npm run e2e` | Run all 42 Playwright journeys (desktop + mobile) |
+| `npm test` | Run all 384 Vitest unit & component tests |
+| `npm run e2e` | Run all 43 Playwright journeys (desktop + mobile) |
 | `npm run lint` | Run ESLint across the repository |
 | `npm run typecheck` | Run strict TypeScript project checks |
 
@@ -123,7 +131,7 @@ src/
     downtime/                 Stoppage log, Pareto, MTBF/MTTR, shift OEE
     quality/                  PFMEA (AIAG-VDA 2019), 5 Whys, 6M Fishbone SVG, 8D reports
     changes/                  ECN approval state machine, shift handover, action items
-e2e/                          42 Playwright user journeys (desktop + mobile)
+e2e/                          43 Playwright user journeys (desktop + mobile)
 ```
 
 ---

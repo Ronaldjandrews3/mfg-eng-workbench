@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
 import { readStored } from '../../lib/storage'
 import { dayKey } from './analysis'
 import DowntimePage from './index'
@@ -31,7 +32,7 @@ const eventRows = () => within(screen.getByRole('table', { name: 'Downtime event
 async function renderClean() {
   const user = userEvent.setup()
   vi.spyOn(window, 'confirm').mockReturnValue(true)
-  const view = render(<DowntimePage />)
+  const view = render(<DowntimePage />, { wrapper: MemoryRouter })
   await user.click(screen.getByRole('button', { name: 'Clear demo data' }))
   expect(screen.getByText(/No downtime events match/)).toBeInTheDocument()
   return { user, view }
@@ -41,7 +42,7 @@ afterEach(() => vi.restoreAllMocks())
 
 describe('DowntimePage', () => {
   it('seeds demo data on first visit', () => {
-    render(<DowntimePage />)
+    render(<DowntimePage />, { wrapper: MemoryRouter })
     expect(eventRows().length).toBe(15)
     expect(screen.getByRole('button', { name: 'Clear demo data' })).toBeInTheDocument()
   })
@@ -96,7 +97,7 @@ describe('DowntimePage', () => {
   it('deletes an event only after confirmation', async () => {
     const user = userEvent.setup()
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
-    render(<DowntimePage />)
+    render(<DowntimePage />, { wrapper: MemoryRouter })
     const before = eventRows().length
     const firstMachineCell = within(eventRows()[0]).getAllByRole('cell')[2].textContent
     await user.click(within(eventRows()[0]).getByRole('button', { name: /^Delete/ }))
@@ -122,7 +123,7 @@ describe('DowntimePage', () => {
 
   it('filters by category', async () => {
     const user = userEvent.setup()
-    render(<DowntimePage />)
+    render(<DowntimePage />, { wrapper: MemoryRouter })
     await user.selectOptions(screen.getByLabelText('Filter category'), 'Material shortage')
     const rows = eventRows()
     expect(rows).toHaveLength(2)
@@ -135,7 +136,7 @@ describe('DowntimePage', () => {
     const { user, view } = await renderClean()
     await addEvent(user, { machine: 'Lathe 2', line: 'Line 4', category: 'Other', start: `${today}T00:05`, end: `${today}T00:20` })
     view.unmount()
-    render(<DowntimePage />)
+    render(<DowntimePage />, { wrapper: MemoryRouter })
     const rows = eventRows()
     expect(rows).toHaveLength(1)
     expect(rows[0]).toHaveTextContent('Lathe 2')
@@ -143,7 +144,7 @@ describe('DowntimePage', () => {
   })
 
   it('hides the Actions header with the shared sr-only class (no inline absolute positioning)', () => {
-    render(<DowntimePage />)
+    render(<DowntimePage />, { wrapper: MemoryRouter })
     const label = within(screen.getByRole('table', { name: 'Downtime events' })).getByText('Actions')
     expect(label).toHaveClass('sr-only')
     expect(label.getAttribute('style')).toBeNull()
@@ -153,7 +154,7 @@ describe('DowntimePage', () => {
     localStorage.setItem('mew:downtime.events', '{oops')
     localStorage.setItem('mew:downtime.oee', '"nope"')
     localStorage.setItem('mew:downtime.seeded', 'true')
-    render(<DowntimePage />)
+    render(<DowntimePage />, { wrapper: MemoryRouter })
     expect(screen.getByText(/No downtime events match/)).toBeInTheDocument()
   })
 
