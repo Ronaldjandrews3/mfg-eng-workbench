@@ -49,7 +49,7 @@ function ExampleTimeline({ changes }: { changes: { event: DowntimeEvent, after: 
           </div>
         )
       })}
-      <p className="muted">Blue shows the modeled stops. The outline shows time trimmed. Both machines must be up for the line to run.</p>
+      <p className="muted">Solid bars show modeled stops. Outlines show the time trimmed. Both machines must be up for the line to run.</p>
     </div>
   )
 }
@@ -60,7 +60,7 @@ export function RecoveryPanel({ children, ...log }: Props & { children: ReactNod
     <>
       <div className="dt-source">
         {demo ? <strong>Sample line · 08:00 to 09:15</strong> : children}
-        <Button onClick={() => setDemo(!demo)}>{demo ? 'Return to logged stops' : 'Try overlapping stops'}</Button>
+        <Button variant={demo ? 'secondary' : 'primary'} onClick={() => setDemo(!demo)}>{demo ? 'Return to logged stops' : 'Try overlapping stops'}</Button>
       </div>
       <Scenario key={demo ? 'sample' : 'log'} {...(demo ? example : log)} demo={demo} />
     </>

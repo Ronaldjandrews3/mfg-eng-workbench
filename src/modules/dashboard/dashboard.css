@@ -1,0 +1,70 @@
+.dashboard .page-header { margin-bottom: clamp(18px, 2vw, 30px); }
+.dashboard .page-header > div { display: flex; width: 100%; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.dashboard .page-header p { margin: 0; }
+.week {
+  --muted: #ced0c8;
+  --border: #4e514b;
+  --good: #8bdeb9;
+  --warn: #ffba78;
+  --bad: #ffa69a;
+  --info: #edf0e9;
+  padding: clamp(18px, 2.6vw, 40px);
+  background: var(--ra-dark);
+  color: var(--ra-paper);
+  border-radius: 6px;
+}
+.week-intro { display: grid; grid-template-columns: 1fr 1.2fr; align-items: center; gap: clamp(26px, 4.4vw, 70px); }
+.week-copy h2 { font-size: clamp(1.9rem, 2.9vw, 3rem); letter-spacing: -.055em; }
+.week-copy p { margin: 10px 0 24px; max-width: 44ch; color: var(--muted); }
+.week-copy .row { gap: 6px 24px; }
+.open-link { font-weight: 700; text-decoration: none; color: inherit; padding: 10px 0; font-size: .9rem; white-space: nowrap; }
+.open-link:hover { text-decoration: underline; text-decoration-color: var(--ra-orange); }
+.week-plot { margin: 0; font: .78rem/1.35 var(--ra-mono); letter-spacing: .025em; color: var(--muted); }
+.week-plot figcaption { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 10px; flex-wrap: wrap; text-transform: uppercase; }
+.week-plot figcaption span { color: #ff8e60; font-size: .72rem; }
+.week-bars { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); text-align: center; margin-top: 16px; }
+.week-column {
+  display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
+  height: 114px; background: #191b19; color: var(--ra-paper); border: 1px solid #3c3f3a; border-right: 0;
+}
+.week-bars > :last-child .week-column { border-right: 1px solid #3c3f3a; }
+.week-column span { margin-bottom: 5px; }
+.week-column i { background: var(--ra-orange); width: 45%; max-width: 32px; flex-shrink: 0; }
+.week-bars time { display: block; margin-top: 7px; }
+.summary-strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border-top: 1px solid var(--border); padding-top: 18px; gap: 14px; }
+.summary-strip .stat { padding: 0; background: none; border: 0; border-radius: 0; }
+.week .summary-strip { margin-top: 25px; padding-top: 22px; }
+.week .stat:not(:first-child) { border-left: 1px solid var(--border); padding-left: clamp(12px, 2vw, 32px); }
+.module-index { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: clamp(28px, 4vw, 68px); }
+.module-index section { display: flex; flex-direction: column; padding-block: 26px 32px; }
+.module-index section:nth-child(n+3) { border-top: 1px solid var(--border); }
+.module-label { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+.module-label h2 { font-size: clamp(1.45rem, 1.9vw, 2rem); }
+.module-index p { margin: 4px 0 16px; }
+.module-index .summary-strip { margin-top: auto; }
+.module-index .stat-value { font-size: 1.55rem; }
+@media (max-width: 940px) {
+  .module-index { display: block; }
+  .module-index section:nth-child(2) { border-top: 1px solid var(--border); }
+  .week-intro { grid-template-columns: 1fr 1.1fr; }
+}
+@media (max-width: 760px) {
+  .week-intro { grid-template-columns: 1fr; }
+  .week .summary-strip { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 20px; }
+  .week .stat:nth-child(odd) { border: 0; padding-left: 0; }
+  .week-copy p { margin-bottom: 16px; }
+  .week-column { height: 100px; }
+}
+@media (max-width: 480px) {
+  .summary-strip .stat-label { font-size: .69rem; }
+  .summary-strip .stat-value { font-size: 1.25rem; }
+  .week-copy .row { gap: 6px 15px; }
+  .week-plot, .week-plot figcaption span { font-size: .67rem; }
+  .module-index .summary-strip { grid-auto-flow: row; grid-template-columns: 1fr; gap: 12px; padding: 0; border: none; }
+  .module-index .stat { display: grid; grid-template-columns: 1fr auto; align-items: baseline; border-top: 1px solid var(--border); padding-top: 8px; }
+  .module-index .stat-value { margin: 0; }
+  .module-index .stat-hint { grid-column: span 2; }
+}
+@media print {
+  .week, .week-column, .week-column i { print-color-adjust: exact; }
+}

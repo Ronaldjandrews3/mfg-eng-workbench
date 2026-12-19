@@ -1,51 +1,101 @@
 import { Link } from 'react-router-dom'
-import { Card, PageHeader, Stat } from '../../components/ui'
+import { PageHeader, Stat } from '../../components/ui'
 import type { DashboardTile } from '../../lib/dashboard'
+import { fmt } from '../../lib/format'
 import { summary as calculatorsSummary } from '../calculators/summary'
 import { summary as spcSummary } from '../spc/summary'
-import { summary as downtimeSummary } from '../downtime/summary'
+import { dailyTrend, lastNDays } from '../downtime/analysis'
+import { buildSummary, storedOrSeed } from '../downtime/summary'
 import { summary as qualitySummary } from '../quality/summary'
 import { summary as changesSummary } from '../changes/summary'
+import './dashboard.css'
 
-const SECTIONS: { path: string; title: string; blurb: string; summary: () => DashboardTile[] }[] = [
-  { path: '/downtime', title: 'Downtime & OEE', blurb: 'Log stoppages, see the Pareto of losses, track MTBF / MTTR and OEE.', summary: downtimeSummary },
-  { path: '/spc', title: 'SPC & Capability', blurb: 'Control charts with run-rule detection and Cp / Cpk / Pp / Ppk.', summary: spcSummary },
-  { path: '/quality', title: 'PFMEA & Root Cause', blurb: 'Risk-rank failure modes and work problems with 5 Whys and fishbone.', summary: qualitySummary },
-  { path: '/changes', title: 'Changes & Handover', blurb: 'Track engineering change notices and shift handover notes.', summary: changesSummary },
-  { path: '/calculators', title: 'Calculators', blurb: 'Takt, OEE, tolerance stack-up, line balancing and unit conversion.', summary: calculatorsSummary },
+const SECTIONS = [
+  { path: '/spc', title: 'SPC & Capability', blurb: 'Check control limits, run rules and process capability.', summary: spcSummary },
+  { path: '/quality', title: 'PFMEA & Root Cause', blurb: 'Rank failure modes and trace their causes with 5 Whys and fishbone diagrams.', summary: qualitySummary },
+  { path: '/changes', title: 'Changes & Handover', blurb: 'Track engineering changes and pass open actions to the next shift.', summary: changesSummary },
+  { path: '/calculators', title: 'Calculators', blurb: 'Calculate takt time, OEE and tolerance stacks. Balance a line or convert units.', summary: calculatorsSummary },
 ]
 
-function safeSummary(fn: () => DashboardTile[]): DashboardTile[] {
+function SummaryStrip({ tiles }: { tiles: DashboardTile[] }) {
+  if (!tiles.length) return null
+  return (
+    <div className="summary-strip">
+      {tiles.map((t) => <Stat key={t.label} {...t} />)}
+    </div>
+  )
+}
+
+// Read the same snapshot for the bar heights, totals and demo indicator.
+function readWeek() {
   try {
-    return fn()
+    const now = new Date()
+    const { events, oee } = storedOrSeed(now)
+    return {
+      tiles: buildSummary(events, oee, now),
+      days: dailyTrend(events, lastNDays(now, 7)),
+      demo: events.some(e => e.demo) || oee.some(r => r.demo),
+    }
   } catch {
-    return []
+    return null
   }
+}
+
+function DowntimeOverview() {
+  const week = readWeek()
+  const peak = Math.max(1, ...(week?.days.map(d => d.total) ?? []))
+  return (
+    <section className="week" aria-label="Downtime & OEE">
+      <div className="week-intro">
+        <div className="week-copy">
+          <h2>Downtime &amp; OEE</h2>
+          <p>Find the biggest losses and test how much line time a faster repair could recover.</p>
+          <div className="row">
+            <Link className="btn btn-primary" to="/downtime?view=recovery">Try the recovery planner</Link>
+            <Link className="open-link" to="/downtime">Open →</Link>
+          </div>
+        </div>
+        {week && (
+          <figure className="week-plot" aria-label="Daily downtime in minutes">
+            <figcaption>
+              Daily downtime (min)
+              {week.demo && <span>Includes demo data</span>}
+            </figcaption>
+            <div className="week-bars">
+              {week.days.map(day => (
+                <div key={day.date}>
+                  <div className="week-column">
+                    <span>{fmt(day.total, 0)}</span>
+                    <i aria-hidden="true" style={{ height: (day.total / peak) * 73 + '%' }} />
+                  </div>
+                  <time dateTime={day.date}>{day.date.slice(5).replace('-', '/')}</time>
+                </div>
+              ))}
+            </div>
+          </figure>
+        )}
+      </div>
+      {week && <SummaryStrip tiles={week.tiles} />}
+    </section>
+  )
 }
 
 export default function DashboardPage() {
   return (
-    <div className="stack">
-      <PageHeader title="Dashboard" subtitle="Today's picture across your line. All data stays in this browser." />
-      <div className="grid grid-2">
-        {SECTIONS.map((s) => {
-          const tiles = safeSummary(s.summary)
-          return (
-            <Card key={s.path} title={s.title} actions={<Link to={s.path}>Open →</Link>}>
-              <p className="muted" style={{ marginTop: 0 }}>
-                {s.blurb}
-                {s.path === '/downtime' && <> <Link to="/downtime?view=recovery">Try the recovery planner</Link></>}
-              </p>
-              {tiles.length > 0 && (
-                <div className="grid grid-3">
-                  {tiles.map((t) => (
-                    <Stat key={t.label} label={t.label} value={t.value} tone={t.tone} hint={t.hint} />
-                  ))}
-                </div>
-              )}
-            </Card>
-          )
-        })}
+    <div className="dashboard">
+      <PageHeader title="Dashboard" subtitle="Your line at a glance. All data stays in this browser." />
+      <DowntimeOverview />
+      <div className="module-index">
+        {SECTIONS.map(s => (
+          <section key={s.path} aria-label={s.title}>
+            <div className="module-label">
+              <h2>{s.title}</h2>
+              <Link className="open-link" to={s.path}>Open →</Link>
+            </div>
+            <p className="muted">{s.blurb}</p>
+            <SummaryStrip tiles={s.summary()} />
+          </section>
+        ))}
       </div>
     </div>
   )
